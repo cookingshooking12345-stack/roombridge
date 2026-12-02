@@ -461,6 +461,25 @@ export default function Home() {
         setTooltipOpen(true);
       }
     } catch {}
+    // Fallback: compute from local messages if DB column is missing or null
+    const ownMsgs = messages.filter(x => x.user_id === m.user_id && x.room_id === m.room_id);
+    if (ownMsgs.length > 0) {
+      const latest = ownMsgs.reduce((a, b) => new Date(a.created_at).getTime() > new Date(b.created_at).getTime() ? a : b);
+      setTooltipUserId(m.user_id);
+      setTooltipUserName(m.username);
+      setTooltipLastActiveAt(latest.created_at);
+      setTooltipX(clientX);
+      setTooltipY(clientY);
+      setTooltipOpen(true);
+      return;
+    }
+    // No data at all — show "Activity unknown"
+    setTooltipUserId(m.user_id);
+    setTooltipUserName(m.username);
+    setTooltipLastActiveAt(null);
+    setTooltipX(clientX);
+    setTooltipY(clientY);
+    setTooltipOpen(true);
   }
 
   useEffect(() => {
@@ -555,7 +574,10 @@ export default function Home() {
             key={m.id}
             onClick={() => setSelectedMessageId(m.id === selectedMessageId ? null : m.id)}
           >
-            <div className="avatar" onClick={e => { e.stopPropagation(); handleAvatarClick(m, e.clientX, e.clientY); }}>{m.username.slice(0, 1).toUpperCase()}</div>
+            <div className="avatar-wrap" onClick={e => { e.stopPropagation(); handleAvatarClick(m, e.clientX, e.clientY); }}>
+              <div className="avatar">{m.username.slice(0, 1).toUpperCase()}</div>
+              <span className={`status-indicator ${presence.has(m.user_id) ? 'online' : 'offline'}`} aria-label={presence.has(m.user_id) ? 'Online' : 'Offline'} />
+            </div>
             <div className="bubble-wrap">
               <div className="sender">{m.user_id === userId ? 'You' : m.username}{m.edited_at ? ' <span class="edited-tag">edited</span>' : ''}</div>
               <div className="bubble">
