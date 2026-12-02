@@ -54,7 +54,7 @@ Replace the static `last_active_at` tooltip with real-time presence tracking usi
 
 ## Role-Based Progress
 
-- [x] Developer Role — added `channel.track()` on join, presence `sync` listener, avatar tooltip shows "Online now" for connected users, falls back to `last_active_at` when offline
+- [x] Developer Role — added `channel.track()` on join, presence `sync` listener, avatar tooltip shows "Online now" for connected users, falls back to `last_active_at` when offline, client-side fallback from local messages
 - [x] QA Role — `npx tsc --noEmit` (0 errors), `npm run lint` (0 errors), `npx vitest run` (17 passed), `npm run build` (success), production URL HTTP 200
 - [x] Security Role — N/A (no new auth surface; presence reads are read-only for tooltip)
 - [x] Code Review Role — minimal, focused change
