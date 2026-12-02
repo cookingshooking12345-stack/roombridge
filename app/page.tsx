@@ -33,6 +33,7 @@ export default function Home() {
   const [tooltipLastActiveAt, setTooltipLastActiveAt] = useState<string | null>(null);
   const [tooltipOpen, setTooltipOpen] = useState(false);
   const tooltipRef = useRef<HTMLDivElement>(null);
+  const [presence, setPresence] = useState<Map<string, { user_id: string; username: string; online_at: string }>>(new Map());
   const bottom = useRef<HTMLDivElement>(null);
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const typingTimer = useRef<number | null>(null);
@@ -226,9 +227,22 @@ export default function Home() {
       if (payload.userId === userId) return;
       setTyping(prev => payload.isTyping ? [...new Set([...prev, payload.username])] : prev.filter(n => n !== payload.username));
     });
+    channel.on('presence', { event: 'sync' }, () => {
+      const presences = channel.presenceState();
+      const next: Map<string, { user_id: string; username: string; online_at: string }> = new Map();
+      for (const value of Object.values(presences)) {
+        const arr = Array.isArray(value) ? value : [value];
+        arr.forEach((p) => {
+          const pp = p as { user_id?: string; username?: string; online_at?: string };
+          if (pp.user_id) next.set(pp.user_id, { user_id: pp.user_id, username: pp.username ?? '', online_at: pp.online_at ?? '' });
+        });
+      }
+      setPresence(next);
+    });
     channel.subscribe((status) => {
       if (status === 'SUBSCRIBED') {
         sessionStorage.removeItem('rb_reload_on_channel_error');
+        channel.track({ user_id: userId, username, online_at: new Date().toISOString() });
       } else if (status === 'CHANNEL_ERROR') {
         // Auto-reconnect: reload the page to re-establish the realtime
         // channel after a connection drop (e.g. user returns to an idle tab).
@@ -421,23 +435,25 @@ export default function Home() {
     setEditingMessageId(null);
     setTooltipOpen(false);
     if (m.user_id === userId) return;
-    let lastActive: string | null = null;
+    // Check presence first (real-time online status)
+    const pres = presence.get(m.user_id);
+    if (pres) {
+      setTooltipUserId(m.user_id);
+      setTooltipUserName(pres.username);
+      setTooltipLastActiveAt(null);
+      setTooltipOpen(true);
+      return;
+    }
+    // Fall back to last_active_at from DB
     try {
       const { data, error } = await supabase.from('room_members').select('last_active_at').eq('room_id', room!.id).eq('user_id', m.user_id).single();
-      if (!error && data) lastActive = data.last_active_at;
-    } catch {}
-    // Fallback: compute from local messages if DB column is missing or null
-    if (!lastActive) {
-      const ownMsgs = messages.filter(x => x.user_id === m.user_id && x.room_id === m.room_id);
-      if (ownMsgs.length > 0) {
-        const latest = ownMsgs.reduce((a, b) => new Date(a.created_at).getTime() > new Date(b.created_at).getTime() ? a : b);
-        lastActive = latest.created_at;
+      if (!error && data) {
+        setTooltipUserId(m.user_id);
+        setTooltipUserName(m.username);
+        setTooltipLastActiveAt(data.last_active_at);
+        setTooltipOpen(true);
       }
-    }
-    setTooltipUserId(m.user_id);
-    setTooltipUserName(m.username);
-    setTooltipLastActiveAt(lastActive);
-    setTooltipOpen(true);
+    } catch {}
   }
 
   useEffect(() => {
@@ -578,7 +594,9 @@ export default function Home() {
       {tooltipOpen && tooltipUserId && (
         <div ref={tooltipRef} className="tooltip" role="tooltip" aria-label={`${tooltipUserName} activity`}>
           <span>{tooltipUserName}</span>
-          <span>{formatRelativeTime(tooltipLastActiveAt)}</span>
+          <span className={tooltipLastActiveAt ? '' : 'online'}>
+            {tooltipLastActiveAt ? formatRelativeTime(tooltipLastActiveAt) : 'Online now'}
+          </span>
         </div>
       )}
       {room && <AdBanner ad={ad} dismissed={adDismissed} onDismiss={() => setAdDismissed(true)} />}

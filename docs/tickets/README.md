@@ -2,7 +2,7 @@
 
 **Project:** RoomBridge  
 **Ticket prefix:** ZM4  
-**Next number:** 0040
+**Next number:** 0041
 
 | Ticket ID | Title | Type | Priority | Status |
 |---|---|---|---|---|
@@ -43,8 +43,9 @@
 | ZM4-0032 | Edit doesn't reflect immediately in UI + no success toast for edit/delete | bug | high | [x] Closed |
 | ZM4-0033 | Full-screen image lightbox popup | feature | high | [x] Closed |
 | ZM4-0034 | Unable to send images: added error handling to sendMessage | bug | high | [x] Closed |
-| ZM4-0035 | Cleanup expired edge function: trim to latest 30 messages per room | bug | high | [-] In Progress |
-| ZM4-0036 | Image upload: no visual feedback when file selected | bug | high | [-] In Progress |
-| ZM4-0037 | Lightbox shows broken image: raw path passed instead of signed URL | bug | high | [-] In Progress |
+| ZM4-0035 | Cleanup expired edge function: trim to latest 30 messages per room | bug | high | [x] Closed |
+| ZM4-0036 | Image upload: no visual feedback when file selected | bug | high | [x] Closed |
+| ZM4-0037 | Lightbox shows broken image: raw path passed instead of signed URL | bug | high | [x] Closed |
 | ZM4-0038 | Schedule cleanup-expired edge function every 48 hours (pg_cron) | feature | high | [x] Closed |
 | ZM4-0039 | User last-activity tooltip on avatar click | feature | high | [x] Closed |
+| ZM4-0040 | User online/offline presence via Supabase Realtime | feature | high | [x] Closed |
