@@ -1,0 +1,92 @@
+import '@testing-library/jest-dom/vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { getSession, from, channel } = vi.hoisted(() => ({
+  getSession: vi.fn(),
+  from: vi.fn(),
+  channel: vi.fn(),
+}));
+
+vi.mock('@/lib/supabase-browser', () => ({
+  supabase: {
+    auth: { getSession, signInAnonymously: vi.fn(async () => ({ data: { session: null } })) },
+    from: (...args: unknown[]) => from(...args),
+    channel: (...args: unknown[]) => channel(...args),
+    removeChannel: vi.fn(),
+    storage: { from: vi.fn() },
+  },
+}));
+
+vi.mock('@/lib/ads', () => ({
+  ad: {
+    id: 'test-ad-1',
+    label: 'Sponsored',
+    title: 'Test Ad',
+    description: 'A test advertisement.',
+    imageUrl: 'https://example.com/mark.png',
+    altText: 'Test mark',
+    destinationUrl: 'https://example.com/roombridge',
+    isActive: true,
+  },
+}));
+
+import Home from '@/app/page';
+
+describe('chat screen', () => {
+  afterEach(() => {
+    cleanup();
+    if(typeof window!=='undefined'){localStorage.clear();}
+  });
+  beforeEach(() => {
+    if(typeof window!=='undefined'){localStorage.clear();}
+    Element.prototype.scrollIntoView = vi.fn();
+    getSession.mockResolvedValue({ data: { session: { user: { id: 'user-1' }, access_token: 'tok' } } });
+    channel.mockReturnValue({ on: vi.fn().mockReturnThis(), subscribe: vi.fn(), send: vi.fn() });
+    from.mockReturnValue({
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      gte: vi.fn().mockReturnThis(),
+      order: vi.fn().mockReturnThis(),
+      limit: vi.fn(async () => ({ data: [{ id: 'm1', room_id: 'room-1', user_id: 'user-2', username: 'Sam', content: 'hello from sam', image_path: null, created_at: new Date().toISOString() }] })),
+    });
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).endsWith('/api/rooms/join') && init?.method === 'POST') {
+        return new Response(JSON.stringify({ room: { id: 'room-1', name: 'TestXyz' }, username: 'Alex' }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ error: 'not this test' }), { status: 500 });
+    }));
+  });
+
+  async function openRoom() {
+    render(<Home />);
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    fireEvent.change(screen.getByLabelText('YOUR USERNAME'), { target: { value: 'Alex' } });
+    fireEvent.change(screen.getByLabelText('ROOM NAME'), { target: { value: 'TestXyz' } });
+    fireEvent.change(screen.getByLabelText('ROOM PASSWORD'), { target: { value: 'password1' } });
+    fireEvent.click(screen.getAllByRole('button', { name: /Join room/ })[0]);
+  }
+
+  it('keeps the draft and the loaded message when the banner is dismissed', async () => {
+    await openRoom();
+
+    expect(await screen.findByRole('heading', { name: 'TestXyz' })).toBeInTheDocument();
+    expect(await screen.findByText('hello from sam')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Sponsored/ })).toBeInTheDocument();
+    const draft = screen.getByLabelText('Message');
+    fireEvent.change(draft, { target: { value: 'still typing' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss advertisement' }));
+
+    expect(screen.queryByRole('link', { name: /Sponsored/ })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Message')).toHaveValue('still typing');
+    expect(screen.getByText('hello from sam')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send message' })).toBeEnabled();
+  });
+
+  it('stays on the join screen when join is rejected', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'Room not found or password is incorrect.' }), { status: 401 })));
+    await openRoom();
+    expect((await screen.findAllByText('Room not found or password is incorrect.')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('heading', { name: 'TestXyz' })).not.toBeInTheDocument();
+  });
+});
