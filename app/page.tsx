@@ -32,6 +32,7 @@ export default function Home() {
   const [tooltipUserName, setTooltipUserName] = useState('');
   const [tooltipLastActiveAt, setTooltipLastActiveAt] = useState<string | null>(null);
   const [tooltipOpen, setTooltipOpen] = useState(false);
+  const [tooltipOnline, setTooltipOnline] = useState(false);
   const tooltipRef = useRef<HTMLDivElement>(null);
   const [tooltipX, setTooltipX] = useState(0);
   const [tooltipY, setTooltipY] = useState(0);
@@ -205,7 +206,8 @@ export default function Home() {
       localStorage.setItem('rb_room_name', d.room.name);
       localStorage.setItem('rb_username', username);
       localStorage.setItem('rb_user_id', sessionData.session?.user.id || userId);
-      await supabase.from('room_members').update({ last_active_at: new Date().toISOString() }).eq('room_id', d.room.id).eq('user_id', userId);
+      const memberId = sessionData.session?.user.id || userId;
+      await supabase.from('room_members').update({ last_active_at: new Date().toISOString() }).eq('room_id', d.room.id).eq('user_id', memberId);
     }
     const { data } = await supabase.from('messages').select('*').eq('room_id', d.room.id).gte('created_at', new Date(Date.now() - 72 * 60 * 60 * 1000).toISOString()).order('created_at', { ascending: false }).limit(50);
     setMessages([...(data || [])].reverse());
@@ -433,57 +435,32 @@ export default function Home() {
     return `Inactive for ${diffDay} day${diffDay === 1 ? '' : 's'}`;
   }
 
-  async function handleAvatarClick(m: typeof messages[number], clientX: number, clientY: number) {
+  function handleAvatarClick(m: typeof messages[number], clientX: number, clientY: number) {
     setEditingMessageId(null);
-    setTooltipOpen(false);
-    if (m.user_id === userId) return;
-    if (!room) return;
-    // Check presence first (real-time online status)
-    const pres = presence.get(m.user_id);
-    if (pres) {
-      setTooltipUserId(m.user_id);
-      setTooltipUserName(pres.username);
-      setTooltipLastActiveAt(null);
-      setTooltipX(clientX);
-      setTooltipY(clientY);
-      setTooltipOpen(true);
-      return;
+    if (m.user_id === userId || !room) return;
+    const online = presence.has(m.user_id);
+    let localAt: string | null = null;
+    for (const x of messages) {
+      if (x.user_id === m.user_id && (!localAt || x.created_at > localAt)) localAt = x.created_at;
     }
-    // Fall back to last_active_at from DB
-    try {
-      const { data, error } = await supabase.from('room_members').select('last_active_at').eq('room_id', room.id).eq('user_id', m.user_id).single();
-      if (!error && data) {
-        setTooltipUserId(m.user_id);
-        setTooltipUserName(m.username);
-        setTooltipLastActiveAt(data.last_active_at);
-        setTooltipX(clientX);
-        setTooltipY(clientY);
-        setTooltipOpen(true);
-      }
-    } catch {}
-    // Fallback: compute from local messages if DB column is missing or null
-    const ownMsgs = messages.filter(x => x.user_id === m.user_id && x.room_id === m.room_id);
-    if (ownMsgs.length > 0) {
-      const latest = ownMsgs.reduce((a, b) => new Date(a.created_at).getTime() > new Date(b.created_at).getTime() ? a : b);
-      setTooltipUserId(m.user_id);
-      setTooltipUserName(m.username);
-      setTooltipLastActiveAt(latest.created_at);
-      setTooltipX(clientX);
-      setTooltipY(clientY);
-      setTooltipOpen(true);
-      return;
-    }
-    // No data at all — show "Activity unknown"
     setTooltipUserId(m.user_id);
     setTooltipUserName(m.username);
-    setTooltipLastActiveAt(null);
-    setTooltipX(clientX);
-    setTooltipY(clientY);
+    setTooltipOnline(online);
+    setTooltipLastActiveAt(online ? null : localAt);
+    setTooltipX(clientX + 8);
+    setTooltipY(clientY + 12);
     setTooltipOpen(true);
+    if (online) return;
+    void Promise.resolve(supabase.from('room_members').select('last_active_at').eq('room_id', room.id).eq('user_id', m.user_id).maybeSingle()).then(({ data, error }) => {
+      if (error || !data?.last_active_at) return;
+      setTooltipLastActiveAt(prev => !prev || data.last_active_at > prev ? data.last_active_at : prev);
+    }).catch(() => {});
   }
 
   useEffect(() => {
     function handleDocumentClick(e: MouseEvent) {
+      const el = e.target as HTMLElement | null;
+      if (el?.closest?.('.avatar-wrap')) return;
       if (tooltipOpen && tooltipRef.current && !tooltipRef.current.contains(e.target as Node)) {
         setTooltipOpen(false);
       }
@@ -623,8 +600,8 @@ export default function Home() {
       {tooltipOpen && tooltipUserId && (
         <div ref={tooltipRef} className="tooltip" role="tooltip" aria-label={`${tooltipUserName} activity`} style={{ top: tooltipY, left: tooltipX }}>
           <span>{tooltipUserName}</span>
-          <span className={tooltipLastActiveAt ? '' : 'online'}>
-            {tooltipLastActiveAt ? formatRelativeTime(tooltipLastActiveAt) : 'Online now'}
+          <span className={tooltipOnline ? 'online' : ''}>
+            {tooltipOnline ? 'Online now' : formatRelativeTime(tooltipLastActiveAt)}
           </span>
         </div>
       )}

@@ -70,9 +70,9 @@ footer span{color:var(--mint);padding:0 7px}
 .avatar-wrap{position:relative;display:inline-block}
 .avatar{width:29px;height:29px;flex-shrink:0;border-radius:10px;background:#23413e;color:var(--mint);display:grid;place-items:center;font-size:0.6875rem;font-weight:700;cursor:pointer}
 .message:not(.mine) .avatar{background:#253449;color:#b6c9e1}
-.status-indicator{position:absolute;top:-3px;right:-3px;width:10px;height:10px;border-radius:50%;border:2px solid #0c141d}
-.status-indicator.online{background:var(--mint)}
-.status-indicator.offline{background:#6b7a8c}
+.status-indicator{position:absolute;top:-2px;right:-2px;width:8px;height:8px;border-radius:50%;box-sizing:border-box;pointer-events:none}
+.status-indicator.online{background:var(--mint);border:1.5px solid #0c141d}
+.status-indicator.offline{background:transparent;border:1.5px solid rgba(150,168,158,0.55)}
 .bubble-wrap{display:flex;flex-direction:column;gap:0px;min-width:0}
 .mine .bubble-wrap{align-items:flex-end}
 .sender{font-size:0.625rem;color:#94a6b7}

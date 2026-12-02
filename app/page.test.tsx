@@ -46,8 +46,10 @@ describe('chat screen', () => {
     from.mockReturnValue({
       select: vi.fn().mockReturnThis(),
       eq: vi.fn().mockReturnThis(),
+      update: vi.fn().mockReturnThis(),
       gte: vi.fn().mockReturnThis(),
       order: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn(async () => ({ data: null, error: { message: 'column missing' } })),
       limit: vi.fn(async () => ({ data: [{ id: 'm1', room_id: 'room-1', user_id: 'user-2', username: 'Sam', content: 'hello from sam', image_path: null, created_at: new Date().toISOString() }] })),
     });
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
@@ -81,6 +83,14 @@ describe('chat screen', () => {
     expect(screen.getByLabelText('Message')).toHaveValue('still typing');
     expect(screen.getByText('hello from sam')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Send message' })).toBeEnabled();
+  });
+
+  it('shows last activity for an offline avatar even when the activity column is missing', async () => {
+    await openRoom();
+    expect(await screen.findByText('hello from sam')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Offline'));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Active now');
+    expect(screen.queryByText('Online now')).not.toBeInTheDocument();
   });
 
   it('stays on the join screen when join is rejected', async () => {
