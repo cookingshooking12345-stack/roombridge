@@ -22,6 +22,8 @@ One nullable `reply_to_id` on `messages`, plus `reply_username` and `reply_excer
 - [x] Reply opens a composer chip: "Replying to {name}" plus a one-line excerpt.
 - [x] Cancel reply clears the chip and sends a normal message.
 - [x] Send stores `reply_to_id` and shows the quote above the reply text.
+- [x] A normal message does not send reply columns, so an old database still accepts it.
+- [x] A failed reply shows an error, keeps the draft and the reply chip, and does not crash.
 - [x] Quote text is the excerpt stored on the reply, not a live lookup of the original.
 - [x] Photo-only original quotes as "Photo", not a second image.
 - [x] Excerpt is capped at 120 characters.

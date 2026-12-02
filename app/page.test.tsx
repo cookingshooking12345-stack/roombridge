@@ -114,6 +114,37 @@ describe('chat screen', () => {
     expect(screen.queryByRole('button', { name: 'Reply' })).not.toBeInTheDocument();
   });
 
+  it('keeps a normal send free of reply columns and keeps the draft if a reply cannot be stored', async () => {
+    const insert = vi.fn((row: { reply_to_id?: string; content?: string }) => ({
+      select: vi.fn(async () => row.reply_to_id
+        ? { data: null, error: { message: 'column reply_to_id does not exist' } }
+        : { data: [{ id: 'm2', room_id: 'room-1', user_id: 'user-1', username: 'Alex', content: row.content, image_path: null, created_at: new Date().toISOString(), edited_at: null }], error: null }),
+    }));
+    from.mockReturnValue({
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      update: vi.fn().mockReturnThis(),
+      gte: vi.fn().mockReturnThis(),
+      order: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn(async () => ({ data: null, error: { message: 'column missing' } })),
+      insert,
+      limit: vi.fn(async () => ({ data: [{ id: 'm1', room_id: 'room-1', user_id: 'user-2', username: 'Sam', content: 'hello from sam', image_path: null, created_at: new Date().toISOString() }] })),
+    });
+    await openRoom();
+    expect(await screen.findByRole('heading', { name: 'TestXyz' })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'plain hello' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+    expect(await screen.findByText('plain hello')).toBeInTheDocument();
+    expect(insert).toHaveBeenCalledWith(expect.not.objectContaining({ reply_to_id: expect.anything() }));
+    fireEvent.click(screen.getByText('hello from sam'));
+    fireEvent.click(screen.getByRole('button', { name: 'Reply' }));
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'quoted' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+    expect((await screen.findAllByText(/Reply was not sent/)).length).toBeGreaterThan(0);
+    expect(screen.getByLabelText('Message')).toHaveValue('quoted');
+    expect(screen.getByText('Replying to Sam')).toBeInTheDocument();
+  });
+
   it('sends a reply with the original id and shows the frozen quote', async () => {
     const insert = vi.fn(async () => ({
       data: [{ id: 'm2', room_id: 'room-1', user_id: 'user-1', username: 'Alex', content: 'got it', image_path: null, created_at: new Date().toISOString(), edited_at: null, reply_to_id: 'm1', reply_username: 'Sam', reply_excerpt: 'hello from sam' }],

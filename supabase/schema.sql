@@ -38,9 +38,10 @@ alter table public.messages add constraint reply_excerpt_len check (reply_excerp
 -- Copy the quote at insert time. Later edits or deletes of the original do not change it.
 -- ON DELETE SET NULL may clear reply_to_id; the copied quote stays.
 create or replace function public.freeze_message_reply()
-returns trigger language plpgsql as $$
+returns trigger language plpgsql set search_path = public as $$
 declare parent public.messages%rowtype;
 begin
+  -- Normal sends, edits, and expiry deletes must not depend on reply data.
   if tg_op = 'UPDATE' then
     if new.reply_to_id is null and old.reply_to_id is not null then
       new.reply_username := old.reply_username;
@@ -64,6 +65,12 @@ begin
   new.reply_username := parent.username;
   new.reply_excerpt := case when nullif(trim(parent.content), '') is not null then left(trim(parent.content), 120) else 'Photo' end;
   return new;
+exception
+  when others then
+    if tg_op = 'UPDATE' or new.reply_to_id is null then
+      return new;
+    end if;
+    raise;
 end;
 $$;
 drop trigger if exists messages_freeze_reply on public.messages;

@@ -306,14 +306,17 @@ export default function Home() {
     }
     try {
       const reply = replyTo;
-      const { data: inserted, error: sendErr } = await supabase.from('messages').insert({ room_id: room.id, user_id: userId, username, content: text || null, image_path, reply_to_id: reply?.id ?? null }).select();
-      if (sendErr) {
-        setError(sendErr.message);
+      const row: { room_id: string; user_id: string; username: string; content: string | null; image_path: string | null; reply_to_id?: string } = { room_id: room.id, user_id: userId, username, content: text || null, image_path };
+      if (reply?.id) row.reply_to_id = reply.id;
+      const { data: inserted, error: sendErr } = await supabase.from('messages').insert(row).select();
+      if (sendErr || !inserted?.[0]) {
+        setError(reply ? `Reply was not sent. ${sendErr?.message || 'Try again, or cancel the reply.'}` : (sendErr?.message || 'Failed to send message.'));
         setBusy(false);
         return;
       }
+      const saved = inserted[0];
       const newMsg = {
-        id: inserted[0].id,
+        id: saved.id,
         room_id: room.id,
         user_id: userId,
         username,
@@ -321,9 +324,9 @@ export default function Home() {
         image_path,
         created_at: new Date().toISOString(),
         edited_at: null,
-        reply_to_id: inserted[0].reply_to_id ?? reply?.id ?? null,
-        reply_username: inserted[0].reply_username ?? reply?.username ?? null,
-        reply_excerpt: inserted[0].reply_excerpt ?? (reply ? replyExcerpt(reply) : null)
+        reply_to_id: saved.reply_to_id ?? reply?.id ?? null,
+        reply_username: saved.reply_username ?? reply?.username ?? null,
+        reply_excerpt: saved.reply_excerpt ?? (reply ? replyExcerpt(reply) : null)
       };
       setMessages(prev => [...prev, newMsg]);
       setDraft('');
@@ -586,7 +589,7 @@ export default function Home() {
                   </div>
                 ) : (
                   <>
-                    {m.reply_excerpt && <div className="reply-quote"><span>{m.reply_username}</span><span>{m.reply_excerpt}</span></div>}
+                    {typeof m.reply_excerpt === 'string' && m.reply_excerpt && <div className="reply-quote"><span>{m.reply_username || 'Message'}</span><span>{m.reply_excerpt}</span></div>}
                     {m.content && <p>{m.content}</p>}
                     {m.image_path && <ImageMessage path={m.image_path} onClick={url => setLightboxImage(url)} />}
                   </>
