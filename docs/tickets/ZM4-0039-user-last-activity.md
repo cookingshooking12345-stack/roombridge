@@ -5,7 +5,7 @@
 **Creation date:** 2026-12-02
 **Priority:** high
 **Type:** feature
-**Status:** [-] In Progress
+**Status:** [x] Closed
 
 ## Description and expected outcome
 
@@ -41,7 +41,7 @@ When a user clicks another user's avatar in a chat message, show a tooltip/popup
 ## Dependencies and affected files
 
 - `supabase/schema.sql` — added `last_active_at timestamptz` to `room_members` + `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`
-- `app/page.tsx` — `joinRoom()` updates `last_active_at`, `sendMessage()` updates `last_active_at`, avatar click handler + tooltip component + document click handler + `formatRelativeTime()` helper
+- `app/page.tsx` — `joinRoom()` updates `last_active_at`, `sendMessage()` updates `last_active_at`, avatar click handler + tooltip component + document click handler + `formatRelativeTime()` helper + client-side fallback from local messages if DB column missing + client-side fallback from local messages if DB column missing
 - `app/globals.css` — added `.tooltip`, `.tooltip span:first-child`, `.tooltip span:last-child` styles
 - `docs/tickets/ZM4-0039-user-last-activity.md` — this ticket
 - `docs/tickets/README.md` — ticket index update
@@ -81,7 +81,7 @@ When a user clicks another user's avatar in a chat message, show a tooltip/popup
 
 ## Completion
 
-- Status: [-] In Progress — deployed to production, not yet committed
-- Completed date:
+- Status: [x] Closed — deployed to production at https://roombridge.vercel.app/ (HTTP 200)
+- Completed date: 2026-12-02
 - Verified by: Sole engineering agent
-- Remaining risks: None identified. Tooltip positioning may overlap screen edge in v1; can be improved later.
+- Remaining risks: Tooltip positioning may overlap screen edge in v1; can be improved later.

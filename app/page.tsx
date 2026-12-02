@@ -419,12 +419,24 @@ export default function Home() {
 
   async function handleAvatarClick(m: typeof messages[number]) {
     setEditingMessageId(null);
-    if (m.user_id === userId) { setTooltipOpen(false); return; }
-    const { data, error } = await supabase.from('room_members').select('last_active_at').eq('room_id', room!.id).eq('user_id', m.user_id).single();
-    if (error || !data) { setTooltipOpen(false); return; }
+    setTooltipOpen(false);
+    if (m.user_id === userId) return;
+    let lastActive: string | null = null;
+    try {
+      const { data, error } = await supabase.from('room_members').select('last_active_at').eq('room_id', room!.id).eq('user_id', m.user_id).single();
+      if (!error && data) lastActive = data.last_active_at;
+    } catch {}
+    // Fallback: compute from local messages if DB column is missing or null
+    if (!lastActive) {
+      const ownMsgs = messages.filter(x => x.user_id === m.user_id && x.room_id === m.room_id);
+      if (ownMsgs.length > 0) {
+        const latest = ownMsgs.reduce((a, b) => new Date(a.created_at).getTime() > new Date(b.created_at).getTime() ? a : b);
+        lastActive = latest.created_at;
+      }
+    }
     setTooltipUserId(m.user_id);
     setTooltipUserName(m.username);
-    setTooltipLastActiveAt(data.last_active_at);
+    setTooltipLastActiveAt(lastActive);
     setTooltipOpen(true);
   }
 

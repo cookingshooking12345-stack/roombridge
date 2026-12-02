@@ -67,7 +67,7 @@ footer span{color:var(--mint);padding:0 7px}
 .message{display:flex;gap:6px;max-width:75%;align-items:flex-start}
 .message.mine{margin-left:auto;flex-direction:row-reverse}
 .message.selected .bubble{border-color:var(--mint);box-shadow:0 0 0 2px rgba(102,224,192,0.15)}
-.avatar{width:29px;height:29px;flex-shrink:0;border-radius:10px;background:#23413e;color:var(--mint);display:grid;place-items:center;font-size:0.6875rem;font-weight:700}
+.avatar{width:29px;height:29px;flex-shrink:0;border-radius:10px;background:#23413e;color:var(--mint);display:grid;place-items:center;font-size:0.6875rem;font-weight:700;cursor:pointer}
 .message:not(.mine) .avatar{background:#253449;color:#b6c9e1}
 .bubble-wrap{display:flex;flex-direction:column;gap:0px;min-width:0}
 .mine .bubble-wrap{align-items:flex-end}
