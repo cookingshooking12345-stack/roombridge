@@ -93,6 +93,22 @@ describe('chat screen', () => {
     expect(screen.queryByText('Online now')).not.toBeInTheDocument();
   });
 
+  it('shows Reply on your own original message', async () => {
+    from.mockReturnValue({
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      update: vi.fn().mockReturnThis(),
+      gte: vi.fn().mockReturnThis(),
+      order: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn(async () => ({ data: null, error: { message: 'column missing' } })),
+      limit: vi.fn(async () => ({ data: [{ id: 'mine', room_id: 'room-1', user_id: 'user-1', username: 'Alex', content: 'my note', image_path: null, created_at: new Date().toISOString() }] })),
+    });
+    await openRoom();
+    fireEvent.click(await screen.findByText('my note'));
+    expect(screen.getByRole('button', { name: 'Reply' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit message' })).toBeInTheDocument();
+  });
+
   it('shows Reply when another person\'s message is selected', async () => {
     await openRoom();
     fireEvent.click(await screen.findByText('hello from sam'));

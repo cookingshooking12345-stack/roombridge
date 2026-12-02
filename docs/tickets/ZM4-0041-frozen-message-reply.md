@@ -17,7 +17,7 @@ One nullable `reply_to_id` on `messages`, plus `reply_username` and `reply_excer
 ## Edge cases
 
 - [x] Clicking another person's original message shows Reply.
-- [x] Clicking your own message does not show Reply.
+- [x] Clicking your own original message shows Reply next to Edit and Delete.
 - [x] A message that already has `reply_to_id` does not show Reply.
 - [x] Reply opens a composer chip: "Replying to {name}" plus a one-line excerpt.
 - [x] Cancel reply clears the chip and sends a normal message.
