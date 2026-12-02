@@ -45,6 +45,7 @@ export default function Home() {
   const [tooltipY, setTooltipY] = useState(0);
   const [presence, setPresence] = useState<Map<string, { user_id: string; username: string; online_at: string }>>(new Map());
   const bottom = useRef<HTMLDivElement>(null);
+  const chatAreaRef = useRef<HTMLElement>(null);
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const typingTimer = useRef<number | null>(null);
   const messagesPollTimer = useRef<number | null>(null);
@@ -127,14 +128,28 @@ export default function Home() {
     return () => { alive = false; };
   }, []);
 
+  function pinMessagesToEnd() {
+    const el = chatAreaRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+  }
+
   useEffect(() => {
-    bottom.current?.scrollIntoView({ behavior: 'smooth' });
+    pinMessagesToEnd();
+    const id = requestAnimationFrame(pinMessagesToEnd);
+    return () => cancelAnimationFrame(id);
   }, [messages, adDismissed]);
 
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
-    const apply = () => { document.documentElement.style.setProperty('--vvh', `${vv.height}px`); };
+    const apply = () => {
+      document.documentElement.style.setProperty('--vvh', `${vv.height}px`);
+      const el = chatAreaRef.current;
+      if (!el) return;
+      const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
+      if (gap < 160) el.scrollTop = el.scrollHeight;
+    };
     apply();
     vv.addEventListener('resize', apply);
     vv.addEventListener('scroll', apply);
@@ -557,7 +572,7 @@ export default function Home() {
         </div>
         <button type="button" className="leave" onClick={leave}><LogOut size={16} aria-hidden="true"/> Leave</button>
       </header>
-      <section className="chat-area">
+      <section className="chat-area" ref={chatAreaRef}>
         <div className="history-note"><LockKeyhole size={13} aria-hidden="true"/> Messages and photos are automatically deleted after 72 hours</div>
         {filteredMessages.map(m =>
           <article
