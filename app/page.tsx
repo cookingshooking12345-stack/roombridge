@@ -5,7 +5,13 @@ import { Send, ImagePlus, Smile, LogOut, MessageCircle, Users, Edit, Trash2, Loc
 import { AdBanner } from '@/app/components/AdBanner';
 import { ad } from '@/lib/ads';
 type Room = { id: string; name: string };
-type Msg = { id: string; room_id: string; user_id: string; username: string; content: string | null; image_path: string | null; created_at: string; edited_at: string | null };
+type Msg = { id: string; room_id: string; user_id: string; username: string; content: string | null; image_path: string | null; created_at: string; edited_at: string | null; reply_to_id?: string | null; reply_username?: string | null; reply_excerpt?: string | null };
+
+function replyExcerpt(m: { content: string | null; image_path: string | null }) {
+  const text = m.content?.trim();
+  if (!text) return 'Photo';
+  return text.length > 120 ? text.slice(0, 117) + '…' : text;
+}
 const EMOJIS = ['😀','😂','🥹','😍','😘','😊','😉','😭','😎','🤔','👍','❤️','🔥','🎉','🙏','🙌','💯','✨','😴','🤝'];
 export default function Home() {
   const [userId, setUserId] = useState('');
@@ -24,6 +30,7 @@ export default function Home() {
   const [adDismissed, setAdDismissed] = useState(false);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [selectedMessageId, setSelectedMessageId] = useState<string | null>(null);
+  const [replyTo, setReplyTo] = useState<Msg | null>(null);
   const [editText, setEditText] = useState('');
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
@@ -298,7 +305,8 @@ export default function Home() {
       }
     }
     try {
-      const { data: inserted, error: sendErr } = await supabase.from('messages').insert({ room_id: room.id, user_id: userId, username, content: text || null, image_path }).select();
+      const reply = replyTo;
+      const { data: inserted, error: sendErr } = await supabase.from('messages').insert({ room_id: room.id, user_id: userId, username, content: text || null, image_path, reply_to_id: reply?.id ?? null }).select();
       if (sendErr) {
         setError(sendErr.message);
         setBusy(false);
@@ -312,10 +320,14 @@ export default function Home() {
         content: text || null,
         image_path,
         created_at: new Date().toISOString(),
-        edited_at: null
+        edited_at: null,
+        reply_to_id: inserted[0].reply_to_id ?? reply?.id ?? null,
+        reply_username: inserted[0].reply_username ?? reply?.username ?? null,
+        reply_excerpt: inserted[0].reply_excerpt ?? (reply ? replyExcerpt(reply) : null)
       };
       setMessages(prev => [...prev, newMsg]);
       setDraft('');
+      setReplyTo(null);
       await supabase.from('room_members').update({ last_active_at: new Date().toISOString() }).eq('room_id', room.id).eq('user_id', userId);
     } catch {
       setError('Failed to send message.');
@@ -574,16 +586,20 @@ export default function Home() {
                   </div>
                 ) : (
                   <>
+                    {m.reply_excerpt && <div className="reply-quote"><span>{m.reply_username}</span><span>{m.reply_excerpt}</span></div>}
                     {m.content && <p>{m.content}</p>}
                     {m.image_path && <ImageMessage path={m.image_path} onClick={url => setLightboxImage(url)} />}
                   </>
                 )}
               </div>
               <time>{new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
-              {m.user_id === userId && selectedMessageId === m.id && editingMessageId !== m.id && (
+              {selectedMessageId === m.id && editingMessageId !== m.id && (
                 <div className="message-actions">
-                  <button type="button" className="tool" aria-label="Edit message" onClick={e => { e.stopPropagation(); setEditText(m.content || ''); setEditingMessageId(m.id); }}><Edit size={14}/></button>
-                  <button type="button" className="tool" aria-label="Delete message" onClick={e => { e.stopPropagation(); if (confirm('Delete this message?')) deleteMessage(m.id); }}><Trash2 size={14}/></button>
+                  {m.user_id === userId && <>
+                    <button type="button" className="tool" aria-label="Edit message" onClick={e => { e.stopPropagation(); setEditText(m.content || ''); setEditingMessageId(m.id); }}><Edit size={14}/></button>
+                    <button type="button" className="tool" aria-label="Delete message" onClick={e => { e.stopPropagation(); if (confirm('Delete this message?')) deleteMessage(m.id); }}><Trash2 size={14}/></button>
+                  </>}
+                  {m.user_id !== userId && !m.reply_to_id && <button type="button" className="tool" aria-label="Reply" onClick={e => { e.stopPropagation(); setReplyTo(m); }}>Reply</button>}
                 </div>
               )}
             </div>
@@ -607,6 +623,7 @@ export default function Home() {
       )}
       {room && <AdBanner ad={ad} dismissed={adDismissed} onDismiss={() => setAdDismissed(true)} />}
       <section className="composer-wrap">
+        {replyTo && <div className="reply-chip"><span>Replying to {replyTo.username}</span><span>{replyExcerpt(replyTo)}</span><button type="button" className="tool" aria-label="Cancel reply" onClick={() => setReplyTo(null)}>✕</button></div>}
         {showEmoji && <div className="emoji-panel">{EMOJIS.map(e => <button type="button" aria-label={`Add ${e}`} key={e} onClick={() => updateDraft(draft + e)}>{e}</button>)}</div>}
         <div className="composer">
           <button type="button" className="tool" aria-label="Emoji" aria-expanded={showEmoji} title="Emoji" onClick={() => setShowEmoji(!showEmoji)}><Smile aria-hidden="true"/></button>

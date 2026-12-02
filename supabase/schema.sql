@@ -29,6 +29,47 @@ create table if not exists public.messages (
   edited_at timestamptz,
   constraint message_has_content check (nullif(trim(content), '') is not null or image_path is not null)
 );
+alter table public.messages add column if not exists reply_to_id uuid references public.messages(id) on delete set null;
+alter table public.messages add column if not exists reply_username text;
+alter table public.messages add column if not exists reply_excerpt text;
+alter table public.messages drop constraint if exists reply_excerpt_len;
+alter table public.messages add constraint reply_excerpt_len check (reply_excerpt is null or char_length(reply_excerpt) <= 120);
+
+-- Copy the quote at insert time. Later edits or deletes of the original do not change it.
+-- ON DELETE SET NULL may clear reply_to_id; the copied quote stays.
+create or replace function public.freeze_message_reply()
+returns trigger language plpgsql as $$
+declare parent public.messages%rowtype;
+begin
+  if tg_op = 'UPDATE' then
+    if new.reply_to_id is null and old.reply_to_id is not null then
+      new.reply_username := old.reply_username;
+      new.reply_excerpt := old.reply_excerpt;
+      return new;
+    end if;
+    new.reply_to_id := old.reply_to_id;
+    new.reply_username := old.reply_username;
+    new.reply_excerpt := old.reply_excerpt;
+    return new;
+  end if;
+  if new.reply_to_id is null then
+    new.reply_username := null;
+    new.reply_excerpt := null;
+    return new;
+  end if;
+  select * into parent from public.messages where id = new.reply_to_id;
+  if not found or parent.room_id is distinct from new.room_id or parent.reply_to_id is not null then
+    raise exception 'Can only reply to an original message in this room';
+  end if;
+  new.reply_username := parent.username;
+  new.reply_excerpt := case when nullif(trim(parent.content), '') is not null then left(trim(parent.content), 120) else 'Photo' end;
+  return new;
+end;
+$$;
+drop trigger if exists messages_freeze_reply on public.messages;
+create trigger messages_freeze_reply before insert or update on public.messages
+for each row execute function public.freeze_message_reply();
+
 create index if not exists messages_room_created_idx on public.messages(room_id, created_at desc);
 create index if not exists messages_expiry_idx on public.messages(created_at);
 

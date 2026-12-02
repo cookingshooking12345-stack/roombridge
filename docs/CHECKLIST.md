@@ -75,6 +75,7 @@
 - [-] ZM4-0037 — Lightbox shows broken image: raw path passed instead of signed URL — `ImageMessage` passed raw `m.image_path` to `setLightboxImage` instead of the signed URL it created internally. Fixed `ImageMessage` to call `onClick?.(url)` with the signed URL; type signature `onClick?: (url: string) => void`; parent passes `onClick={url => setLightboxImage(url)}`. Lightbox now displays the enlarged image correctly.
 - [x] ZM4-0038 - Schedule cleanup-expired edge function every 48 hours - Vercel Schedules doesn't support multi-day cadences well. Added pg_cron + pg_net extensions and `cron.schedule('cleanup-expired-every-48-hours', '0 */48 * * *', ...)` to `supabase/schema.sql`. The schedule calls `https://vcisrvlcdbvhtktpbybr.functions.supabase.co/functions/v1/rapid-handler` via `net.http_post` with no auth headers. Edge function auth disabled. Fixed `trim_messages_per_room()` SQL bug (`max(created_at)` → `created_at`). User must: (1) disable auth on rapid-handler edge function, (2) enable pg_cron + pg_net extensions, (3) run schema.sql to register the job.
 - [x] ZM4-0039 - User last-activity tooltip on avatar click - Added `last_active_at` column to `room_members`, updated on `joinRoom()` and `sendMessage()`, avatar click shows tooltip with relative time, closes on document click. CSS `.tooltip` styles added.
+- [-] ZM4-0041 — Frozen reply. Reply shows on another person's selected original message. Quote is copied at insert. Not deployed. Live SQL not run.
 
 ### QA and release
 

@@ -2,7 +2,7 @@
 
 **Project:** RoomBridge  
 **Ticket prefix:** ZM4  
-**Next number:** 0041
+**Next number:** 0042
 
 | Ticket ID | Title | Type | Priority | Status |
 |---|---|---|---|---|
@@ -49,3 +49,4 @@
 | ZM4-0038 | Schedule cleanup-expired edge function every 48 hours (pg_cron) | feature | high | [x] Closed |
 | ZM4-0039 | User last-activity tooltip on avatar click | feature | high | [x] Closed |
 | ZM4-0040 | User online/offline presence via Supabase Realtime | feature | high | [x] Closed |
+| ZM4-0041 | Frozen reply to a message | feature | high | [-] In progress — not deployed |

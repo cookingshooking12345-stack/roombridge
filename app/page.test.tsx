@@ -93,6 +93,54 @@ describe('chat screen', () => {
     expect(screen.queryByText('Online now')).not.toBeInTheDocument();
   });
 
+  it('shows Reply when another person\'s message is selected', async () => {
+    await openRoom();
+    fireEvent.click(await screen.findByText('hello from sam'));
+    expect(screen.getByRole('button', { name: 'Reply' })).toBeInTheDocument();
+  });
+
+  it('does not offer Reply on a message that is already a reply', async () => {
+    from.mockReturnValue({
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      update: vi.fn().mockReturnThis(),
+      gte: vi.fn().mockReturnThis(),
+      order: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn(async () => ({ data: null, error: { message: 'column missing' } })),
+      limit: vi.fn(async () => ({ data: [{ id: 'm1', room_id: 'room-1', user_id: 'user-2', username: 'Sam', content: 'hello from sam', image_path: null, created_at: new Date().toISOString(), reply_to_id: 'older' }] })),
+    });
+    await openRoom();
+    fireEvent.click(await screen.findByText('hello from sam'));
+    expect(screen.queryByRole('button', { name: 'Reply' })).not.toBeInTheDocument();
+  });
+
+  it('sends a reply with the original id and shows the frozen quote', async () => {
+    const insert = vi.fn(async () => ({
+      data: [{ id: 'm2', room_id: 'room-1', user_id: 'user-1', username: 'Alex', content: 'got it', image_path: null, created_at: new Date().toISOString(), edited_at: null, reply_to_id: 'm1', reply_username: 'Sam', reply_excerpt: 'hello from sam' }],
+      error: null,
+    }));
+    from.mockReturnValue({
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      update: vi.fn().mockReturnThis(),
+      gte: vi.fn().mockReturnThis(),
+      order: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn(async () => ({ data: null, error: { message: 'column missing' } })),
+      insert: vi.fn(() => ({ select: insert })),
+      limit: vi.fn(async () => ({ data: [{ id: 'm1', room_id: 'room-1', user_id: 'user-2', username: 'Sam', content: 'hello from sam', image_path: null, created_at: new Date().toISOString() }] })),
+    });
+    await openRoom();
+    fireEvent.click(await screen.findByText('hello from sam'));
+    fireEvent.click(screen.getByRole('button', { name: 'Reply' }));
+    expect(screen.getByText('Replying to Sam')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'got it' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+    expect(await screen.findByText('got it')).toBeInTheDocument();
+    expect(screen.getByText('hello from sam', { selector: '.reply-quote span' })).toBeInTheDocument();
+    expect(insert).toHaveBeenCalled();
+    expect(from.mock.results.at(-1)?.value.insert).toHaveBeenCalledWith(expect.objectContaining({ reply_to_id: 'm1', content: 'got it' }));
+  });
+
   it('stays on the join screen when join is rejected', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'Room not found or password is incorrect.' }), { status: 401 })));
     await openRoom();
