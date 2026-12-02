@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase-browser';
-import { Send, ImagePlus, Smile, LogOut, MessageCircle, Users, Edit, Trash2, LockKeyhole } from 'lucide-react';
+import { Send, ImagePlus, Smile, LogOut, MessageCircle, Users, Edit, Trash2, LockKeyhole, Reply } from 'lucide-react';
 import { AdBanner } from '@/app/components/AdBanner';
 import { ad } from '@/lib/ads';
 type Room = { id: string; name: string };
@@ -602,7 +602,7 @@ export default function Home() {
                     <button type="button" className="tool" aria-label="Edit message" onClick={e => { e.stopPropagation(); setEditText(m.content || ''); setEditingMessageId(m.id); }}><Edit size={14}/></button>
                     <button type="button" className="tool" aria-label="Delete message" onClick={e => { e.stopPropagation(); if (confirm('Delete this message?')) deleteMessage(m.id); }}><Trash2 size={14}/></button>
                   </>}
-                  {m.user_id !== userId && !m.reply_to_id && <button type="button" className="tool" aria-label="Reply" onClick={e => { e.stopPropagation(); setReplyTo(m); }}>Reply</button>}
+                  {m.user_id !== userId && !m.reply_to_id && <button type="button" className="tool reply-btn" aria-label="Reply" onClick={e => { e.stopPropagation(); setReplyTo(m); }}><Reply size={14} aria-hidden="true"/>Reply</button>}
                 </div>
               )}
             </div>

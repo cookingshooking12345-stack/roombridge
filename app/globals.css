@@ -88,6 +88,8 @@ footer span{color:var(--mint);padding:0 7px}
 .edit-form .send:hover{background:#5fd6a8}
 .edit-form .tool:hover{background:#1d2c38;color:var(--text)}
 .message-actions{display:flex;gap:8px;flex-wrap:nowrap}
+.message-actions .reply-btn{width:auto;height:28px;padding:0 8px;border:1px solid var(--mint);color:var(--mint);display:inline-flex;align-items:center;gap:4px;font-size:0.75rem}
+.message-actions .reply-btn svg{width:14px;height:14px}
 .chat-image{display:block;max-width:min(360px,60vw);max-height:300px;object-fit:contain;border-radius:8px}
 .image-loading{font-size:0.6875rem;color:var(--muted)}
 .typing-line{min-height:1.5rem;height:auto;padding:0 clamp(16px,6vw,70px);font-size:0.6875rem;color:var(--mint)}
