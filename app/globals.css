@@ -95,7 +95,7 @@ footer span{color:var(--mint);padding:0 7px}
 .lightbox-close{position:absolute;top:10px;right:12px;z-index:101;width:44px;height:44px;min-width:44px;min-height:44px;display:grid;place-items:center;border:0;border-radius:50%;background:rgba(255,255,255,0.15);color:#fff;font-size:1.5rem;font-weight:bold;cursor:pointer;line-height:1}
 .lightbox-close:hover{background:rgba(255,255,255,0.25)}
 .lightbox-close:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
-.tooltip{position:absolute;z-index:101;background:#1a2835;border:1px solid #2a3b49;color:var(--text);padding:6px 10px;border-radius:8px;font-size:0.75rem;box-shadow:0 4px 12px rgba(0,0,0,0.3);display:flex;flex-direction:column;gap:2px;min-width:120px}
+.tooltip{position:fixed;z-index:101;background:#1a2835;border:1px solid #2a3b49;color:var(--text);padding:6px 10px;border-radius:8px;font-size:0.75rem;box-shadow:0 4px 12px rgba(0,0,0,0.3);display:flex;flex-direction:column;gap:2px;min-width:120px}
 .tooltip span:first-child{font-weight:600;color:var(--mint)}
 .tooltip span:last-child{font-size:0.6875rem;opacity:0.9}
 .tooltip span:last-child.online{color:var(--mint);font-weight:600}

@@ -33,6 +33,8 @@ export default function Home() {
   const [tooltipLastActiveAt, setTooltipLastActiveAt] = useState<string | null>(null);
   const [tooltipOpen, setTooltipOpen] = useState(false);
   const tooltipRef = useRef<HTMLDivElement>(null);
+  const [tooltipX, setTooltipX] = useState(0);
+  const [tooltipY, setTooltipY] = useState(0);
   const [presence, setPresence] = useState<Map<string, { user_id: string; username: string; online_at: string }>>(new Map());
   const bottom = useRef<HTMLDivElement>(null);
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
@@ -431,26 +433,31 @@ export default function Home() {
     return `Inactive for ${diffDay} day${diffDay === 1 ? '' : 's'}`;
   }
 
-  async function handleAvatarClick(m: typeof messages[number]) {
+  async function handleAvatarClick(m: typeof messages[number], clientX: number, clientY: number) {
     setEditingMessageId(null);
     setTooltipOpen(false);
     if (m.user_id === userId) return;
+    if (!room) return;
     // Check presence first (real-time online status)
     const pres = presence.get(m.user_id);
     if (pres) {
       setTooltipUserId(m.user_id);
       setTooltipUserName(pres.username);
       setTooltipLastActiveAt(null);
+      setTooltipX(clientX);
+      setTooltipY(clientY);
       setTooltipOpen(true);
       return;
     }
     // Fall back to last_active_at from DB
     try {
-      const { data, error } = await supabase.from('room_members').select('last_active_at').eq('room_id', room!.id).eq('user_id', m.user_id).single();
+      const { data, error } = await supabase.from('room_members').select('last_active_at').eq('room_id', room.id).eq('user_id', m.user_id).single();
       if (!error && data) {
         setTooltipUserId(m.user_id);
         setTooltipUserName(m.username);
         setTooltipLastActiveAt(data.last_active_at);
+        setTooltipX(clientX);
+        setTooltipY(clientY);
         setTooltipOpen(true);
       }
     } catch {}
@@ -548,7 +555,7 @@ export default function Home() {
             key={m.id}
             onClick={() => setSelectedMessageId(m.id === selectedMessageId ? null : m.id)}
           >
-            <div className="avatar" onClick={e => { e.stopPropagation(); handleAvatarClick(m); }}>{m.username.slice(0, 1).toUpperCase()}</div>
+            <div className="avatar" onClick={e => { e.stopPropagation(); handleAvatarClick(m, e.clientX, e.clientY); }}>{m.username.slice(0, 1).toUpperCase()}</div>
             <div className="bubble-wrap">
               <div className="sender">{m.user_id === userId ? 'You' : m.username}{m.edited_at ? ' <span class="edited-tag">edited</span>' : ''}</div>
               <div className="bubble">
@@ -592,7 +599,7 @@ export default function Home() {
         </div>
       )}
       {tooltipOpen && tooltipUserId && (
-        <div ref={tooltipRef} className="tooltip" role="tooltip" aria-label={`${tooltipUserName} activity`}>
+        <div ref={tooltipRef} className="tooltip" role="tooltip" aria-label={`${tooltipUserName} activity`} style={{ top: tooltipY, left: tooltipX }}>
           <span>{tooltipUserName}</span>
           <span className={tooltipLastActiveAt ? '' : 'online'}>
             {tooltipLastActiveAt ? formatRelativeTime(tooltipLastActiveAt) : 'Online now'}
