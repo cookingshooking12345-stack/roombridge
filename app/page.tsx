@@ -28,6 +28,11 @@ export default function Home() {
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [tooltipUserId, setTooltipUserId] = useState<string | null>(null);
+  const [tooltipUserName, setTooltipUserName] = useState('');
+  const [tooltipLastActiveAt, setTooltipLastActiveAt] = useState<string | null>(null);
+  const [tooltipOpen, setTooltipOpen] = useState(false);
+  const tooltipRef = useRef<HTMLDivElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const typingTimer = useRef<number | null>(null);
@@ -197,6 +202,7 @@ export default function Home() {
       localStorage.setItem('rb_room_name', d.room.name);
       localStorage.setItem('rb_username', username);
       localStorage.setItem('rb_user_id', sessionData.session?.user.id || userId);
+      await supabase.from('room_members').update({ last_active_at: new Date().toISOString() }).eq('room_id', d.room.id).eq('user_id', userId);
     }
     const { data } = await supabase.from('messages').select('*').eq('room_id', d.room.id).gte('created_at', new Date(Date.now() - 72 * 60 * 60 * 1000).toISOString()).order('created_at', { ascending: false }).limit(50);
     setMessages([...(data || [])].reverse());
@@ -292,6 +298,7 @@ export default function Home() {
       };
       setMessages(prev => [...prev, newMsg]);
       setDraft('');
+      await supabase.from('room_members').update({ last_active_at: new Date().toISOString() }).eq('room_id', room.id).eq('user_id', userId);
     } catch {
       setError('Failed to send message.');
     } finally {
@@ -396,6 +403,41 @@ export default function Home() {
     typingTimer.current = window.setTimeout(() => channelRef.current?.send({ type: 'broadcast', event: 'typing', payload: { userId, username, isTyping: false } }), 1200);
   }
 
+  function formatRelativeTime(isoString: string | null): string {
+    if (!isoString) return 'Activity unknown';
+    const then = new Date(isoString).getTime();
+    const now = Date.now();
+    const diffSec = Math.floor((now - then) / 1000);
+    if (diffSec < 60) return 'Active now';
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return `Active ${diffMin} minute${diffMin === 1 ? '' : 's'} ago`;
+    const diffHour = Math.floor(diffMin / 60);
+    if (diffHour < 24) return `Active ${diffHour} hour${diffHour === 1 ? '' : 's'} ago`;
+    const diffDay = Math.floor(diffHour / 24);
+    return `Inactive for ${diffDay} day${diffDay === 1 ? '' : 's'}`;
+  }
+
+  async function handleAvatarClick(m: typeof messages[number]) {
+    setEditingMessageId(null);
+    if (m.user_id === userId) { setTooltipOpen(false); return; }
+    const { data, error } = await supabase.from('room_members').select('last_active_at').eq('room_id', room!.id).eq('user_id', m.user_id).single();
+    if (error || !data) { setTooltipOpen(false); return; }
+    setTooltipUserId(m.user_id);
+    setTooltipUserName(m.username);
+    setTooltipLastActiveAt(data.last_active_at);
+    setTooltipOpen(true);
+  }
+
+  useEffect(() => {
+    function handleDocumentClick(e: MouseEvent) {
+      if (tooltipOpen && tooltipRef.current && !tooltipRef.current.contains(e.target as Node)) {
+        setTooltipOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleDocumentClick);
+    return () => document.removeEventListener('mousedown', handleDocumentClick);
+  }, [tooltipOpen]);
+
   async function leave() {
     if (room) {
       await supabase.from('room_members').delete().eq('room_id', room.id).eq('user_id', userId);
@@ -478,7 +520,7 @@ export default function Home() {
             key={m.id}
             onClick={() => setSelectedMessageId(m.id === selectedMessageId ? null : m.id)}
           >
-            <div className="avatar">{m.username.slice(0, 1).toUpperCase()}</div>
+            <div className="avatar" onClick={e => { e.stopPropagation(); handleAvatarClick(m); }}>{m.username.slice(0, 1).toUpperCase()}</div>
             <div className="bubble-wrap">
               <div className="sender">{m.user_id === userId ? 'You' : m.username}{m.edited_at ? ' <span class="edited-tag">edited</span>' : ''}</div>
               <div className="bubble">
@@ -519,6 +561,12 @@ export default function Home() {
       {toast && (
         <div className="toast" role="status" aria-live="polite">
           {toast.message}
+        </div>
+      )}
+      {tooltipOpen && tooltipUserId && (
+        <div ref={tooltipRef} className="tooltip" role="tooltip" aria-label={`${tooltipUserName} activity`}>
+          <span>{tooltipUserName}</span>
+          <span>{formatRelativeTime(tooltipLastActiveAt)}</span>
         </div>
       )}
       {room && <AdBanner ad={ad} dismissed={adDismissed} onDismiss={() => setAdDismissed(true)} />}

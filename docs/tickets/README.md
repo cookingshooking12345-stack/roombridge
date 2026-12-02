@@ -2,7 +2,7 @@
 
 **Project:** RoomBridge  
 **Ticket prefix:** ZM4  
-**Next number:** 0039
+**Next number:** 0040
 
 | Ticket ID | Title | Type | Priority | Status |
 |---|---|---|---|---|
@@ -47,3 +47,4 @@
 | ZM4-0036 | Image upload: no visual feedback when file selected | bug | high | [-] In Progress |
 | ZM4-0037 | Lightbox shows broken image: raw path passed instead of signed URL | bug | high | [-] In Progress |
 | ZM4-0038 | Schedule cleanup-expired edge function every 48 hours (pg_cron) | feature | high | [x] Closed |
+| ZM4-0039 | User last-activity tooltip on avatar click | feature | high | [x] Closed |
