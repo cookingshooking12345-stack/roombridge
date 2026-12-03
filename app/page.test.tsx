@@ -89,7 +89,7 @@ describe('chat screen', () => {
     await openRoom();
     expect(await screen.findByText('hello from sam')).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('Offline'));
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('Active now');
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Active less than a minute ago');
     expect(screen.queryByText('Online now')).not.toBeInTheDocument();
   });
 
