@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase-browser';
-import { Send, ImagePlus, Smile, LogOut, MessageCircle, Users, Edit, Trash2, LockKeyhole, Reply } from 'lucide-react';
+import { Send, ImagePlus, Smile, LogOut, MessageCircle, Users, Edit, Trash2, LockKeyhole, Reply, RotateCw } from 'lucide-react';
 import { AdBanner } from '@/app/components/AdBanner';
 import { ad } from '@/lib/ads';
 type Room = { id: string; name: string };
@@ -48,6 +48,7 @@ export default function Home() {
   const [presence, setPresence] = useState<Map<string, { user_id: string; username: string; online_at: string }>>(new Map());
   const bottom = useRef<HTMLDivElement>(null);
   const chatAreaRef = useRef<HTMLElement>(null);
+  const messageRef = useRef<HTMLTextAreaElement>(null);
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const typingTimer = useRef<number | null>(null);
   const messagesPollTimer = useRef<number | null>(null);
@@ -666,7 +667,7 @@ export default function Home() {
                     <button type="button" className="tool" aria-label="Edit message" onClick={e => { e.stopPropagation(); setEditText(m.content || ''); setEditingMessageId(m.id); }}><Edit size={14}/></button>
                     <button type="button" className="tool" aria-label="Delete message" onClick={e => { e.stopPropagation(); if (confirm('Delete this message?')) deleteMessage(m.id); }}><Trash2 size={14}/></button>
                   </>}
-                  {!m.reply_to_id && <button type="button" className="tool reply-btn" aria-label="Reply" onClick={e => { e.stopPropagation(); setReplyTo(m); }}><Reply size={14} aria-hidden="true"/>Reply</button>}
+                  {!m.reply_to_id && <button type="button" className="tool reply-btn" aria-label="Reply" onClick={e => { e.stopPropagation(); setReplyTo(m); messageRef.current?.focus(); }}><Reply size={14} aria-hidden="true"/>Reply</button>}
                 </div>
               )}
             </div>
@@ -705,6 +706,7 @@ export default function Home() {
           <textarea id="message-draft" aria-label="Message" value={draft} onChange={e => updateDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (e.nativeEvent.isComposing || e.keyCode === 229) return; sendMessage(); } }} placeholder="Write a message…" />
           <button type="button" className="send" aria-label="Send message" disabled={busy || (!draft.trim() && !selectedFile)} onClick={sendMessage}><Send size={17} aria-hidden="true"/></button>
         </div>
+        <button type="button" className="refresh-msg composer-refresh" onClick={() => { window.location.reload(); }}><RotateCw size={16} aria-hidden="true"/></button>
         {error && <div className="error compact">{error}</div>}
         {selectedFileName && (
           <div className="selected-file-chip" role="status" aria-live="polite">
@@ -713,7 +715,7 @@ export default function Home() {
           </div>
         )}
         <div className="visually-hidden" aria-live="polite">{error}</div>
-        <div className="composer-hint"><Users size={12} aria-hidden="true"/> Room messages are visible to room members <span>•</span> Photos up to 5 MB</div>
+        <div className="composer-hint"><Users size={12} aria-hidden="true"/> Messages visible to room members <span>•</span> Photos up to 5 MB</div>
       </section>
       {lightboxImage && <Lightbox imageUrl={lightboxImage} onClose={() => setLightboxImage(null)} />}
     </main>
