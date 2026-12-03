@@ -706,7 +706,6 @@ export default function Home() {
           <textarea id="message-draft" aria-label="Message" value={draft} onChange={e => updateDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (e.nativeEvent.isComposing || e.keyCode === 229) return; sendMessage(); } }} placeholder="Write a message…" />
           <button type="button" className="send" aria-label="Send message" disabled={busy || (!draft.trim() && !selectedFile)} onClick={sendMessage}><Send size={17} aria-hidden="true"/></button>
         </div>
-        <button type="button" className="refresh-msg composer-refresh" onClick={() => { window.location.reload(); }}><RotateCw size={16} aria-hidden="true"/></button>
         {error && <div className="error compact">{error}</div>}
         {selectedFileName && (
           <div className="selected-file-chip" role="status" aria-live="polite">
@@ -715,7 +714,7 @@ export default function Home() {
           </div>
         )}
         <div className="visually-hidden" aria-live="polite">{error}</div>
-        <div className="composer-hint"><Users size={12} aria-hidden="true"/> Messages visible to room members <span>•</span> Photos up to 5 MB</div>
+        <div className="composer-hint"><Users size={12} aria-hidden="true"/> Photos up to 5 MB<span className="composer-hint-spacer"></span><button type="button" className="composer-hint-refresh" onClick={() => { window.location.reload(); }}><RotateCw size={14} aria-hidden="true"/></button></div>
       </section>
       {lightboxImage && <Lightbox imageUrl={lightboxImage} onClose={() => setLightboxImage(null)} />}
     </main>
