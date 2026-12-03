@@ -491,6 +491,11 @@ export default function Home() {
     typingTimer.current = window.setTimeout(() => channelRef.current?.send({ type: 'broadcast', event: 'typing', payload: { userId, username, isTyping: false } }), 1200);
   }
 
+  function isOnline(userId: string): boolean {
+    const pres = presence.get(userId);
+    return pres ? Date.now() - Date.parse(pres.online_at) < 120000 : false;
+  }
+
   function formatRelativeTime(isoString: string | null): string {
     if (!isoString) return 'Activity unknown';
     const then = new Date(isoString).getTime();
@@ -508,19 +513,19 @@ export default function Home() {
   function handleAvatarClick(m: typeof messages[number], clientX: number, clientY: number) {
     setEditingMessageId(null);
     if (m.user_id === userId || !room) return;
-    const online = presence.has(m.user_id);
+    const presenceOnline = isOnline(m.user_id);
     let localAt: string | null = null;
     for (const x of messages) {
       if (x.user_id === m.user_id && (!localAt || x.created_at > localAt)) localAt = x.created_at;
     }
     setTooltipUserId(m.user_id);
     setTooltipUserName(m.username);
-    setTooltipOnline(online);
-    setTooltipLastActiveAt(online ? null : localAt);
+    setTooltipOnline(presenceOnline);
+    setTooltipLastActiveAt(presenceOnline ? null : localAt);
     setTooltipX(clientX + 8);
     setTooltipY(clientY + 12);
     setTooltipOpen(true);
-    if (online) return;
+    if (presenceOnline) return;
     if (typeof supabase.rpc !== 'function') return;
     void Promise.resolve(supabase.rpc('member_last_active', { p_room: room.id, p_user: m.user_id })).then(({ data, error }) => {
       if (error || !data) return;
@@ -624,7 +629,7 @@ export default function Home() {
           >
             <div className="avatar-wrap" onClick={e => { e.stopPropagation(); handleAvatarClick(m, e.clientX, e.clientY); }}>
               <div className="avatar">{m.username.slice(0, 1).toUpperCase()}</div>
-              <span className={`status-indicator ${presence.has(m.user_id) ? 'online' : 'offline'}`} aria-label={presence.has(m.user_id) ? 'Online' : 'Offline'} />
+              <span className={`status-indicator ${isOnline(m.user_id) ? 'online' : 'offline'}`} aria-label={isOnline(m.user_id) ? 'Online' : 'Offline'} />
             </div>
             <div className="bubble-wrap">
               <div className="sender">{m.user_id === userId ? 'You' : m.username}{m.edited_at ? ' <span class="edited-tag">edited</span>' : ''}</div>
