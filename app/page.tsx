@@ -23,6 +23,7 @@ export default function Home() {
   const [draft, setDraft] = useState('');
   const [typing, setTyping] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [acting, setActing] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [showEmoji, setShowEmoji] = useState(false);
   const [selectedFile, setSelectedFile] = useState(false);
@@ -253,18 +254,23 @@ export default function Home() {
       if (payload.userId === userId) return;
       setTyping(prev => payload.isTyping ? [...new Set([...prev, payload.username])] : prev.filter(n => n !== payload.username));
     });
-    channel.on('presence', { event: 'sync' }, () => {
-      const presences = channel.presenceState();
+    const refreshPresence = () => {
+      const presences = channel.presenceState() as Record<string, unknown>;
       const next: Map<string, { user_id: string; username: string; online_at: string }> = new Map();
-      for (const value of Object.values(presences)) {
+      for (const [key, value] of Object.entries(presences)) {
         const arr = Array.isArray(value) ? value : [value];
         arr.forEach((p) => {
           const pp = p as { user_id?: string; username?: string; online_at?: string };
-          if (pp.user_id) next.set(pp.user_id, { user_id: pp.user_id, username: pp.username ?? '', online_at: pp.online_at ?? '' });
+          const id = pp.user_id || key;
+          if (id) next.set(id, { user_id: id, username: pp.username ?? '', online_at: pp.online_at ?? '' });
         });
       }
+      next.set(userId, { user_id: userId, username, online_at: new Date().toISOString() });
       setPresence(next);
-    });
+    };
+    channel.on('presence', { event: 'sync' }, refreshPresence);
+    channel.on('presence', { event: 'join' }, refreshPresence);
+    channel.on('presence', { event: 'leave' }, refreshPresence);
     channel.subscribe((status) => {
       if (status === 'SUBSCRIBED') {
         sessionStorage.removeItem('rb_reload_on_channel_error');
@@ -286,7 +292,30 @@ export default function Home() {
       supabase.removeChannel(channel);
       channelRef.current = null;
     };
-  }, [room, userId]);
+  }, [room, userId, username]);
+
+  useEffect(() => {
+    if (!room || !userId) return;
+    let timer = 0;
+    let last = 0;
+    const pulse = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (Date.now() - last < 10000) return;
+        last = Date.now();
+        channelRef.current?.track?.({ user_id: userId, username, online_at: new Date().toISOString() });
+        void supabase.from('room_members').update({ last_active_at: new Date().toISOString() }).eq('room_id', room.id).eq('user_id', userId);
+      }, 800);
+    };
+    document.addEventListener('click', pulse);
+    const area = chatAreaRef.current;
+    area?.addEventListener('scroll', pulse, { passive: true });
+    return () => {
+      document.removeEventListener('click', pulse);
+      area?.removeEventListener('scroll', pulse);
+      window.clearTimeout(timer);
+    };
+  }, [room, userId, username]);
 
   async function sendMessage() {
     const text = draft.trim();
@@ -356,7 +385,8 @@ export default function Home() {
   }
 
   async function handleEditMessage(messageId: string) {
-    if (!editText.trim()) { setError('Message cannot be empty.'); return; }
+    if (acting || !editText.trim()) { if (!editText.trim()) setError('Message cannot be empty.'); return; }
+    setActing('Saving…');
     try {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       if (sessionError || !sessionData.session) { setError('Session expired. Please rejoin the room.'); return; }
@@ -377,9 +407,12 @@ export default function Home() {
       setToast({ message: 'Message edited.', type: 'success' });
       setTimeout(() => setToast(null), 3000);
     } catch { setError('Failed to edit message.'); }
+    finally { setActing(null); }
   }
 
   async function deleteMessage(messageId: string) {
+    if (acting) return;
+    setActing('Deleting…');
     try {
       const { data: sessionData } = await supabase.auth.getSession();
       const res = await fetch(`/api/rooms/messages/${messageId}`, {
@@ -394,6 +427,7 @@ export default function Home() {
       setToast({ message: 'Message deleted.', type: 'success' });
       setTimeout(() => setToast(null), 3000);
     } catch { setError('Failed to delete message.'); }
+    finally { setActing(null); }
   }
 
   function startMessagesPoll(roomId: string) {
@@ -481,9 +515,10 @@ export default function Home() {
     setTooltipY(clientY + 12);
     setTooltipOpen(true);
     if (online) return;
-    void Promise.resolve(supabase.from('room_members').select('last_active_at').eq('room_id', room.id).eq('user_id', m.user_id).maybeSingle()).then(({ data, error }) => {
-      if (error || !data?.last_active_at) return;
-      setTooltipLastActiveAt(prev => !prev || data.last_active_at > prev ? data.last_active_at : prev);
+    if (typeof supabase.rpc !== 'function') return;
+    void Promise.resolve(supabase.rpc('member_last_active', { p_room: room.id, p_user: m.user_id })).then(({ data, error }) => {
+      if (error || !data) return;
+      setTooltipLastActiveAt(prev => !prev || Date.parse(data) > Date.parse(prev) ? data : prev);
     }).catch(() => {});
   }
 
@@ -626,6 +661,12 @@ export default function Home() {
         <div ref={bottom} />
       </section>
       <div className="typing-line" aria-live="polite">{typing.length > 0 ? `${typing.join(', ')} ${typing.length === 1 ? 'is' : 'are'} typing…` : ' '}</div>
+      {acting && (
+        <div className="op-loader" role="status" aria-live="polite">
+          <span className="spinner" />
+          {acting}
+        </div>
+      )}
       {toast && (
         <div className="toast" role="status" aria-live="polite">
           {toast.message}

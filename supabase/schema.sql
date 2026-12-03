@@ -88,6 +88,15 @@ alter table public.messages enable row level security;
 -- A client can see its own membership rows; room members can see messages in their room.
 drop policy if exists "members can read own memberships" on public.room_members;
 create policy "members can read own memberships" on public.room_members for select to authenticated using (user_id = auth.uid());
+-- Same-table policy would recurse. This definer function is the safe read for another member's last activity.
+create or replace function public.member_last_active(p_room uuid, p_user uuid)
+returns timestamptz language sql security definer set search_path = public stable as $$
+  select rm.last_active_at from public.room_members rm
+  where rm.room_id = p_room and rm.user_id = p_user
+    and exists (select 1 from public.room_members me where me.room_id = p_room and me.user_id = auth.uid());
+$$;
+revoke all on function public.member_last_active(uuid, uuid) from public, anon;
+grant execute on function public.member_last_active(uuid, uuid) to authenticated;
 drop policy if exists "members can leave own rooms" on public.room_members;
 create policy "members can leave own rooms" on public.room_members for delete to authenticated using (user_id = auth.uid());
 drop policy if exists "members can join rooms" on public.room_members;
