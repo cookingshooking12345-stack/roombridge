@@ -40,6 +40,7 @@ export default function Home() {
   const [tooltipUserName, setTooltipUserName] = useState('');
   const [tooltipLastActiveAt, setTooltipLastActiveAt] = useState<string | null>(null);
   const [tooltipOpen, setTooltipOpen] = useState(false);
+
   const [tooltipOnline, setTooltipOnline] = useState(false);
   const tooltipRef = useRef<HTMLDivElement>(null);
   const [tooltipX, setTooltipX] = useState(0);
@@ -305,14 +306,19 @@ export default function Home() {
         last = Date.now();
         channelRef.current?.track?.({ user_id: userId, username, online_at: new Date().toISOString() });
         void supabase.from('room_members').update({ last_active_at: new Date().toISOString() }).eq('room_id', room.id).eq('user_id', userId);
-      }, 800);
+      }, 300);
     };
     document.addEventListener('click', pulse);
+    document.addEventListener('keydown', pulse);
     const area = chatAreaRef.current;
     area?.addEventListener('scroll', pulse, { passive: true });
+    const onHide = () => { channelRef.current?.track?.({ user_id: userId, username, online_at: new Date().toISOString() }); };
+    document.addEventListener('visibilitychange', onHide);
     return () => {
       document.removeEventListener('click', pulse);
+      document.removeEventListener('keydown', pulse);
       area?.removeEventListener('scroll', pulse);
+      document.removeEventListener('visibilitychange', onHide);
       window.clearTimeout(timer);
     };
   }, [room, userId, username]);
@@ -490,7 +496,7 @@ export default function Home() {
     const then = new Date(isoString).getTime();
     const now = Date.now();
     const diffSec = Math.floor((now - then) / 1000);
-    if (diffSec < 60) return 'Active now';
+    if (diffSec < 60) return 'Active less than a minute ago';
     const diffMin = Math.floor(diffSec / 60);
     if (diffMin < 60) return `Active ${diffMin} minute${diffMin === 1 ? '' : 's'} ago`;
     const diffHour = Math.floor(diffMin / 60);
