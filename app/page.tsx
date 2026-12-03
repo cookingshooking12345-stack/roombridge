@@ -491,9 +491,12 @@ export default function Home() {
     typingTimer.current = window.setTimeout(() => channelRef.current?.send({ type: 'broadcast', event: 'typing', payload: { userId, username, isTyping: false } }), 1200);
   }
 
+  // A user is "online" only if their presence heartbeat is fresh.
+  // Supabase keeps a departed tab's presence entry until its heartbeat
+  // expires (~30-60s), so we treat anything older than 30s as offline.
   function isOnline(userId: string): boolean {
     const pres = presence.get(userId);
-    return pres ? Date.now() - Date.parse(pres.online_at) < 120000 : false;
+    return pres ? Date.now() - Date.parse(pres.online_at) < 30000 : false;
   }
 
   function formatRelativeTime(isoString: string | null): string {
