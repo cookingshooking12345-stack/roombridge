@@ -626,6 +626,7 @@ export default function Home() {
         <div className="history-note"><LockKeyhole size={13} aria-hidden="true"/> Messages and photos are automatically deleted after 72 hours</div>
         {filteredMessages.map(m =>
           <article
+            id={`msg-${m.id}`}
             className={`message ${m.user_id === userId ? 'mine' : ''} ${selectedMessageId === m.id ? 'selected' : ''}`}
             data-own={m.user_id === userId ? 'true' : 'false'}
             key={m.id}
@@ -697,7 +698,24 @@ export default function Home() {
       )}
       {room && <AdBanner ad={ad} dismissed={adDismissed} onDismiss={() => setAdDismissed(true)} />}
       <section className="composer-wrap">
-        {replyTo && <div className="reply-chip"><span>Replying to {replyTo.username}</span><span>{replyExcerpt(replyTo)}</span><button type="button" className="tool" aria-label="Cancel reply" onClick={() => setReplyTo(null)}>✕</button></div>}
+        {replyTo && (
+          <div className="reply-chip">
+            <span>Replying to {replyTo.username}</span>
+            <span
+              className="reply-chip-excerpt"
+              onClick={(e) => {
+                e.stopPropagation();
+                try {
+                  const el = document.getElementById(`msg-${replyTo.id}`);
+                  el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                } catch {}
+              }}
+            >
+              {replyExcerpt(replyTo)}
+            </span>
+            <button type="button" className="tool" aria-label="Cancel reply" onClick={() => setReplyTo(null)}>✕</button>
+          </div>
+        )}
         {showEmoji && <div className="emoji-panel">{EMOJIS.map(e => <button type="button" aria-label={`Add ${e}`} key={e} onClick={() => updateDraft(draft + e)}>{e}</button>)}</div>}
         <div className="composer">
           <button type="button" className="tool" aria-label="Emoji" aria-expanded={showEmoji} title="Emoji" onClick={() => setShowEmoji(!showEmoji)}><Smile aria-hidden="true"/></button>
