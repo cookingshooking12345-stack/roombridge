@@ -667,7 +667,7 @@ export default function Home() {
                     <button type="button" className="tool" aria-label="Edit message" onClick={e => { e.stopPropagation(); setEditText(m.content || ''); setEditingMessageId(m.id); }}><Edit size={14}/></button>
                     <button type="button" className="tool" aria-label="Delete message" onClick={e => { e.stopPropagation(); if (confirm('Delete this message?')) deleteMessage(m.id); }}><Trash2 size={14}/></button>
                   </>}
-                  {!m.reply_to_id && <button type="button" className="tool reply-btn" aria-label="Reply" onClick={e => { e.stopPropagation(); setReplyTo(m); messageRef.current?.focus(); }}><Reply size={14} aria-hidden="true"/>Reply</button>}
+                  {!m.reply_to_id && <button type="button" className="tool reply-btn" aria-label="Reply" onClick={e => { e.stopPropagation(); setReplyTo(m); setTimeout(() => messageRef.current?.focus(), 0); }}><Reply size={14} aria-hidden="true"/>Reply</button>}
                 </div>
               )}
             </div>

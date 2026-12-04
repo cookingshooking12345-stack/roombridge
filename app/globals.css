@@ -119,7 +119,8 @@ footer span{color:var(--mint);padding:0 7px}
 .composer-hint{display:flex;align-items:center;gap:7px;color:#718394;font-size:0.5625rem;margin:10px 4px 0}
 .reply-chip,.reply-quote{display:flex;flex-direction:column;gap:1px;border-left:2px solid var(--mint);padding:4px 8px;margin-bottom:6px;min-width:0}
 .reply-chip{flex-direction:row;align-items:center;gap:8px;background:#152028;border:1px solid #2a3b49;border-left:2px solid var(--mint);border-radius:8px}
-.reply-chip span,.reply-quote span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.reply-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.reply-quote span{overflow-wrap:anywhere;white-space:pre-wrap}
 .reply-chip span:first-child,.reply-quote span:first-child{color:var(--mint);font-size:0.6875rem;font-weight:600}
 .reply-quote span:last-child,.reply-chip span:nth-child(2){color:#9aabba;font-size:0.6875rem}
 .selected-file-chip{display:flex;align-items:center;gap:6px;background:#1b2935;border:1px solid #334655;border-radius:8px;padding:6px 10px;font-size:0.75rem;color:#d5dee6;margin-top:8px}
