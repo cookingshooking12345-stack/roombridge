@@ -567,9 +567,13 @@ export default function Home() {
     setRoomName('');
   }
 
-  const filteredMessages = messages.filter(m =>
+  const baseFiltered = messages.filter(m =>
     !searchQuery || m.content?.toLowerCase().includes(searchQuery.toLowerCase())
   ).slice(-30);
+  // Ensure the reply target message stays rendered so scroll-to-original can find it.
+  const messagesToShow = replyTo && !baseFiltered.some(m => m.id === replyTo.id)
+    ? [...baseFiltered, replyTo].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+    : baseFiltered;
 
   if (!room) {
     return (
@@ -624,7 +628,7 @@ export default function Home() {
       </header>
       <section className="chat-area" ref={chatAreaRef}>
         <div className="history-note"><LockKeyhole size={13} aria-hidden="true"/> Messages and photos are automatically deleted after 72 hours</div>
-        {filteredMessages.map(m =>
+        {messagesToShow.map(m =>
           <article
             id={`msg-${m.id}`}
             className={`message ${m.user_id === userId ? 'mine' : ''} ${selectedMessageId === m.id ? 'selected' : ''}`}
