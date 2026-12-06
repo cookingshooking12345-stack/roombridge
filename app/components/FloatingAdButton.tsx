@@ -5,8 +5,6 @@ import { ad } from '@/lib/ads';
 import { safeHttpsUrl } from '@/lib/ad-policy';
 
 export function FloatingAdButton({ showAds }: { showAds: boolean }) {
-  if (!showAds) return null;
-
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState({ x: 20, y: 20 });
   const [positioned, setPositioned] = useState(false);
@@ -25,9 +23,9 @@ export function FloatingAdButton({ showAds }: { showAds: boolean }) {
       }
     }, 800);
     return () => clearTimeout(timer);
-  }, [opening, adUrlRef.current]);
+  }, [opening]);
 
-  const onPointerDown = (e: PointerEvent) => {
+  const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     e.preventDefault();
     isDragging.current = true;
     const btn = btnRef.current;
@@ -81,6 +79,8 @@ export function FloatingAdButton({ showAds }: { showAds: boolean }) {
       window.removeEventListener('pointerup', onPointerUp);
     };
   }, []);
+
+  if (!showAds) return null;
 
   return (
     <>
