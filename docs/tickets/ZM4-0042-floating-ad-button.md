@@ -65,5 +65,5 @@ alter table public.rooms add column if not exists showads boolean not null defau
 ## Definition of Done
 
 - [x] Implementation completed on the branch.
-- [ ] Live database script run — pending operator step (`alter table public.rooms add column if not exists showads boolean not null default true;`); does not block deployment
+- [x] Live database script run — `showads` column applied to production Supabase via `alter table public.rooms add column if not exists showads boolean not null default true;`
 - [x] Deployed — production at https://roombridge.vercel.app/
