@@ -9,6 +9,7 @@ export function FloatingAdButton({ showAds }: { showAds: boolean }) {
 
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState({ x: 20, y: 20 });
+  const [positioned, setPositioned] = useState(false);
   const [opening, setOpening] = useState(false);
   const isDragging = useRef(false);
   const startRef = useRef({ x: 0, y: 0, posX: 0, posY: 0 });
@@ -60,6 +61,17 @@ export function FloatingAdButton({ showAds }: { showAds: boolean }) {
   const onPointerUp = () => {
     isDragging.current = false;
   };
+
+  // Default position: just above the send button
+  useEffect(() => {
+    if (positioned) return;
+    const sendBtn = document.querySelector('button.send');
+    if (sendBtn) {
+      const rect = sendBtn.getBoundingClientRect();
+      setPos({ x: rect.left + rect.width / 2 - 18, y: rect.top - 42 });
+      setPositioned(true);
+    }
+  }, [positioned]);
 
   useEffect(() => {
     window.addEventListener('pointermove', onPointerMove);
