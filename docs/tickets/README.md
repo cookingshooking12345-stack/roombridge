@@ -2,7 +2,7 @@
 
 **Project:** RoomBridge  
 **Ticket prefix:** ZM4  
-**Next number:** 0042
+**Next number:** 0043
 
 | Ticket ID | Title | Type | Priority | Status |
 |---|---|---|---|---|
@@ -50,3 +50,4 @@
 | ZM4-0039 | User last-activity tooltip on avatar click | feature | high | [x] Closed |
 | ZM4-0040 | User online/offline presence via Supabase Realtime | feature | high | [x] Closed |
 | ZM4-0041 | Frozen reply to a message | feature | high | [-] In progress — not deployed |
+| ZM4-0042 | Floating ad support button | feature | high | [-] In progress — not deployed |

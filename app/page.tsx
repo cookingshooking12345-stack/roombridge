@@ -3,8 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase-browser';
 import { Send, ImagePlus, Smile, LogOut, MessageCircle, Users, Edit, Trash2, LockKeyhole, Reply, RotateCw } from 'lucide-react';
 import { AdBanner } from '@/app/components/AdBanner';
+import { FloatingAdButton } from '@/app/components/FloatingAdButton';
 import { ad } from '@/lib/ads';
-type Room = { id: string; name: string };
+type Room = { id: string; name: string; showads?: boolean };
 type Msg = { id: string; room_id: string; user_id: string; username: string; content: string | null; image_path: string | null; created_at: string; edited_at: string | null; reply_to_id?: string | null; reply_username?: string | null; reply_excerpt?: string | null };
 
 function replyExcerpt(m: { content: string | null; image_path: string | null }) {
@@ -701,6 +702,7 @@ export default function Home() {
         </div>
       )}
       {room && <AdBanner ad={ad} dismissed={adDismissed} onDismiss={() => setAdDismissed(true)} />}
+      {room && room.showads !== false && <FloatingAdButton showAds={true} />}
       <section className="composer-wrap">
         {replyTo && (
           <div className="reply-chip">
