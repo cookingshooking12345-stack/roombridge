@@ -78,6 +78,7 @@
 - [x] ZM4-0041 — Frozen reply. Reply shows on another person's selected original message. Quote is copied at insert. Deployed to https://roombridge.vercel.app/. Live SQL not run.
 - [x] ZM4-0042 — Floating ad support button. Floating draggable circle on every chat screen. Click opens flyout, opens ad in new window after 800ms. `showads` flag on `public.rooms` defaults to true, only changeable via SQL. Deployed to https://roombridge.vercel.app/. `showads` SQL migration applied to production.
 - [-] ZM4-0043 — Draft auto-save to localStorage with debounce. 300ms debounced save to single `rb_draft` key. Draft restored on page refresh, cleared on logout, tab close, and successful send. Implemented, QA passed, awaiting user manual test. Not deployed.
+- [-] ZM4-0044 — Composer textarea not focused on page load or reply. `messageRef` now attached to textarea; auto-focus on room load/switch via useEffect; Reply button focus works. Implemented, QA passed, awaiting user manual test. Not deployed.
 
 ### QA and release
 
