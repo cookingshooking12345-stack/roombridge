@@ -104,20 +104,6 @@ export default function Home() {
     }
   }, [room]);
 
-  // Clear draft from localStorage when tab closes or navigates away; clear pending save timer
-  useEffect(() => {
-    const onBeforeUnload = () => {
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem('rb_draft');
-      }
-    };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => {
-      window.removeEventListener('beforeunload', onBeforeUnload);
-      if (draftSaveTimer.current) clearTimeout(draftSaveTimer.current);
-    };
-  }, []);
-
   useEffect(() => {
     let alive = true;
     (async () => {
