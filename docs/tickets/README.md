@@ -51,5 +51,5 @@
 | ZM4-0040 | User online/offline presence via Supabase Realtime | feature | high | [x] Closed |
 | ZM4-0041 | Frozen reply to a message | feature | high | [x] Closed — deployed |
 | ZM4-0042 | Floating ad support button | feature | high | [x] Closed — deployed |
-| ZM4-0043 | Draft auto-save to localStorage with debounce | feature | medium | [-] In progress — QA passed, awaiting user test |
-| ZM4-0044 | Composer textarea not focused on page load or reply | bug | high | [-] In progress — QA passed, awaiting user test |
+| ZM4-0043 | Draft auto-save to localStorage with debounce | feature | medium | [x] Closed — deployed |
+| ZM4-0044 | Composer textarea not focused on page load or reply | bug | high | [x] Closed — deployed |
