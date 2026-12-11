@@ -600,11 +600,15 @@ export default function Home() {
     }
     stopMessagesPoll();
     if (typeof window !== 'undefined') {
-      localStorage.removeItem('rb_room_id');
-      localStorage.removeItem('rb_room_name');
-      localStorage.removeItem('rb_username');
-      localStorage.removeItem('rb_user_id');
-      localStorage.removeItem('rb_draft');
+      try {
+        localStorage.removeItem('rb_room_id');
+        localStorage.removeItem('rb_room_name');
+        localStorage.removeItem('rb_username');
+        localStorage.removeItem('rb_user_id');
+        localStorage.removeItem('rb_draft');
+      } catch {
+        // localStorage unavailable — silently skip
+      }
     }
     setRoom(null);
     setMessages([]);
