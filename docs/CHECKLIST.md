@@ -1,7 +1,7 @@
 # RoomBridge Project Checklist
 
 ## Ticket prefix: ZM4
-## Next ticket number: 0020
+## Next ticket number: 0044
 
 ### Project setup
 
@@ -77,6 +77,7 @@
 - [x] ZM4-0039 - User last-activity tooltip on avatar click - Added `last_active_at` column to `room_members`, updated on `joinRoom()` and `sendMessage()`, avatar click shows tooltip with relative time, closes on document click. CSS `.tooltip` styles added.
 - [x] ZM4-0041 — Frozen reply. Reply shows on another person's selected original message. Quote is copied at insert. Deployed to https://roombridge.vercel.app/. Live SQL not run.
 - [x] ZM4-0042 — Floating ad support button. Floating draggable circle on every chat screen. Click opens flyout, opens ad in new window after 800ms. `showads` flag on `public.rooms` defaults to true, only changeable via SQL. Deployed to https://roombridge.vercel.app/. `showads` SQL migration applied to production.
+- [-] ZM4-0043 — Draft auto-save to localStorage with debounce. 300ms debounced save to single `rb_draft` key. Draft restored on page refresh, cleared on logout, tab close, and successful send. Implemented, QA passed, awaiting user manual test. Not deployed.
 
 ### QA and release
 

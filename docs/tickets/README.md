@@ -2,7 +2,7 @@
 
 **Project:** RoomBridge  
 **Ticket prefix:** ZM4  
-**Next number:** 0043
+**Next number:** 0044
 
 | Ticket ID | Title | Type | Priority | Status |
 |---|---|---|---|---|
@@ -51,3 +51,4 @@
 | ZM4-0040 | User online/offline presence via Supabase Realtime | feature | high | [x] Closed |
 | ZM4-0041 | Frozen reply to a message | feature | high | [x] Closed — deployed |
 | ZM4-0042 | Floating ad support button | feature | high | [x] Closed — deployed |
+| ZM4-0043 | Draft auto-save to localStorage with debounce | feature | medium | [-] In progress — QA passed, awaiting user test |

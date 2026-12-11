@@ -52,6 +52,7 @@ export default function Home() {
   const messageRef = useRef<HTMLTextAreaElement>(null);
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const typingTimer = useRef<number | null>(null);
+  const draftSaveTimer = useRef<number | null>(null);
   const messagesPollTimer = useRef<number | null>(null);
   const lastMsgIdRef = useRef<string | null>(null);
   const urlRead = useRef(false);
@@ -88,6 +89,33 @@ export default function Home() {
         })();
       }
     }
+  }, []);
+
+  // Restore draft for the current room from localStorage on mount or room switch
+  useEffect(() => {
+    if (typeof window !== 'undefined' && room) {
+      try {
+        const existing = localStorage.getItem('rb_draft');
+        const obj = existing ? JSON.parse(existing) : {};
+        setDraft(obj[room.id] || '');
+      } catch {
+        setDraft('');
+      }
+    }
+  }, [room]);
+
+  // Clear draft from localStorage when tab closes or navigates away; clear pending save timer
+  useEffect(() => {
+    const onBeforeUnload = () => {
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('rb_draft');
+      }
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      if (draftSaveTimer.current) clearTimeout(draftSaveTimer.current);
+    };
   }, []);
 
   useEffect(() => {
@@ -382,6 +410,17 @@ export default function Home() {
       };
       setMessages(prev => [...prev, newMsg]);
       setDraft('');
+      // Clear persisted draft for this room from localStorage
+      if (typeof window !== 'undefined') {
+        try {
+          const existing = localStorage.getItem('rb_draft');
+          const obj = existing ? JSON.parse(existing) : {};
+          delete obj[room.id];
+          localStorage.setItem('rb_draft', JSON.stringify(obj));
+        } catch {
+          // silently skip
+        }
+      }
       setReplyTo(null);
       await supabase.from('room_members').update({ last_active_at: new Date().toISOString() }).eq('room_id', room.id).eq('user_id', userId);
     } catch {
@@ -491,6 +530,18 @@ export default function Home() {
     channelRef.current?.send({ type: 'broadcast', event: 'typing', payload: { userId, username, isTyping: true } });
     if (typingTimer.current) clearTimeout(typingTimer.current);
     typingTimer.current = window.setTimeout(() => channelRef.current?.send({ type: 'broadcast', event: 'typing', payload: { userId, username, isTyping: false } }), 1200);
+    // Debounced auto-save of draft to localStorage (single rb_draft key, per-room)
+    if (draftSaveTimer.current) clearTimeout(draftSaveTimer.current);
+    draftSaveTimer.current = window.setTimeout(() => {
+      try {
+        const existing = localStorage.getItem('rb_draft');
+        const obj = existing ? JSON.parse(existing) : {};
+        obj[room.id] = value;
+        localStorage.setItem('rb_draft', JSON.stringify(obj));
+      } catch {
+        // localStorage unavailable, corrupted, or quota exceeded — silently skip
+      }
+    }, 300);
   }
 
   // A user is "online" only if their presence heartbeat is fresh.
@@ -560,6 +611,7 @@ export default function Home() {
       localStorage.removeItem('rb_room_name');
       localStorage.removeItem('rb_username');
       localStorage.removeItem('rb_user_id');
+      localStorage.removeItem('rb_draft');
     }
     setRoom(null);
     setMessages([]);
