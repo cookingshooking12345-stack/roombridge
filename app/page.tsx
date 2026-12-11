@@ -104,6 +104,13 @@ export default function Home() {
     }
   }, [room]);
 
+  // Auto-focus composer textarea when room loads or switches
+  useEffect(() => {
+    if (typeof window !== 'undefined' && room && messageRef.current) {
+      messageRef.current.focus();
+    }
+  }, [room]);
+
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -767,7 +774,7 @@ export default function Home() {
           <button type="button" className="tool" aria-label="Emoji" aria-expanded={showEmoji} title="Emoji" onClick={() => setShowEmoji(!showEmoji)}><Smile aria-hidden="true"/></button>
           <button type="button" className="tool" aria-label="Attach photo" title="Attach photo" onClick={() => fileRef.current?.click()}><ImagePlus aria-hidden="true"/></button>
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={e => { const f = e.target.files?.[0]; setSelectedFile(Boolean(f)); if (f) setSelectedFileName(f.name); }} />
-          <textarea id="message-draft" aria-label="Message" value={draft} onChange={e => updateDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (e.nativeEvent.isComposing || e.keyCode === 229) return; sendMessage(); } }} placeholder="Write a message…" />
+          <textarea ref={messageRef} id="message-draft" aria-label="Message" value={draft} onChange={e => updateDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (e.nativeEvent.isComposing || e.keyCode === 229) return; sendMessage(); } }} placeholder="Write a message…" />
           <button type="button" className="send" aria-label="Send message" disabled={busy || (!draft.trim() && !selectedFile)} onClick={sendMessage}><Send size={17} aria-hidden="true"/></button>
         </div>
         {error && <div className="error compact">{error}</div>}
