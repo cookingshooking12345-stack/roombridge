@@ -1,7 +1,7 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase-browser';
-import { Send, ImagePlus, Smile, LogOut, MessageCircle, Users, Edit, Trash2, LockKeyhole, Reply, RotateCw } from 'lucide-react';
+import { Send, ImagePlus, Smile, LogOut, MessageCircle, Users, Edit, Trash2, LockKeyhole, Reply, RotateCw, ArrowUpCircle, ArrowDownCircle } from 'lucide-react';
 import { AdBanner } from '@/app/components/AdBanner';
 import { FloatingAdButton } from '@/app/components/FloatingAdButton';
 import { ad } from '@/lib/ads';
@@ -58,6 +58,14 @@ export default function Home() {
   const urlRead = useRef(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const gestureDoneRef = useRef(false);
+  const messagesRef = useRef<Msg[]>([]);
+  const [olderMessagesLoaded, setOlderMessagesLoaded] = useState(false);
+  const [oldestMessageId, setOldestMessageId] = useState<string | null>(null);
+  const [newMessageCount, setNewMessageCount] = useState(0);
+  const [hasMoreOlder, setHasMoreOlder] = useState(false);
+  const [isLoadingOlder, setIsLoadingOlder] = useState(false);
+  const isLoadingOlderRef = useRef(false);
+  const olderMessagesLoadedRef = useRef(false);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && !urlRead.current) {
@@ -83,8 +91,12 @@ export default function Home() {
         setUsername(savedUsername);
         setRoom({ id: savedRoomId, name: savedRoomName });
         (async () => {
-          const { data } = await supabase.from('messages').select('*').eq('room_id', savedRoomId).gte('created_at', new Date(Date.now() - 72 * 60 * 60 * 1000).toISOString()).order('created_at', { ascending: false }).limit(50);
-          if (data) setMessages([...data].reverse());
+          const { data } = await supabase.from('messages').select('*').eq('room_id', savedRoomId).gte('created_at', new Date(Date.now() - 72 * 60 * 60 * 1000).toISOString()).order('created_at', { ascending: false }).limit(30);
+          if (data) {
+            setMessages([...data].reverse());
+            setOldestMessageId(data[data.length - 1]?.id || null);
+            setHasMoreOlder(data.length === 30);
+          }
           startMessagesPoll(savedRoomId);
         })();
       }
@@ -104,12 +116,37 @@ export default function Home() {
     }
   }, [room]);
 
+  // Restore previously loaded older messages after a connectivity refresh
+  useEffect(() => {
+    if (typeof window !== 'undefined' && room) {
+      try {
+        const existing = localStorage.getItem('rb_msg_page');
+        const obj = existing ? JSON.parse(existing) : {};
+        const saved = obj[room.id];
+        if (saved && saved.oldestMsgId) {
+          setOldestMessageId(saved.oldestMsgId);
+          setOlderMessagesLoaded(true);
+          setHasMoreOlder(saved.count === 30);
+          loadOlderMessages(saved.oldestMsgId, true);
+        }
+      } catch {
+        // silently skip
+      }
+    }
+  }, [room]);
+
   // Auto-focus composer textarea when room loads or switches
   useEffect(() => {
     if (typeof window !== 'undefined' && room && messageRef.current) {
       messageRef.current.focus();
     }
   }, [room]);
+
+  useEffect(() => {
+    olderMessagesLoadedRef.current = olderMessagesLoaded;
+    isLoadingOlderRef.current = isLoadingOlder;
+    messagesRef.current = messages;
+  }, [olderMessagesLoaded, isLoadingOlder, messages]);
 
   useEffect(() => {
     let alive = true;
@@ -141,7 +178,7 @@ export default function Home() {
               // have fetched empty if RLS blocked the SELECT before the new UUID
               // was added to room_members (anonymous session expired overnight).
               try {
-                const { data: refetched } = await supabase.from('messages').select('*').eq('room_id', savedRoomId).gte('created_at', new Date(Date.now() - 72 * 60 * 60 * 1000).toISOString()).order('created_at', { ascending: false }).limit(50);
+                const { data: refetched } = await supabase.from('messages').select('*').eq('room_id', savedRoomId).gte('created_at', new Date(Date.now() - 72 * 60 * 60 * 1000).toISOString()).order('created_at', { ascending: false }).limit(30);
                 if (refetched) setMessages([...refetched].reverse());
                 startMessagesPoll(savedRoomId);
               } catch {}
@@ -154,6 +191,7 @@ export default function Home() {
   }, []);
 
   function pinMessagesToEnd() {
+    if (olderMessagesLoadedRef.current) return;
     const el = chatAreaRef.current;
     if (!el) return;
     el.scrollTop = el.scrollHeight;
@@ -256,8 +294,10 @@ export default function Home() {
       const memberId = sessionData.session?.user.id || userId;
       await supabase.from('room_members').update({ last_active_at: new Date().toISOString() }).eq('room_id', d.room.id).eq('user_id', memberId);
     }
-    const { data } = await supabase.from('messages').select('*').eq('room_id', d.room.id).gte('created_at', new Date(Date.now() - 72 * 60 * 60 * 1000).toISOString()).order('created_at', { ascending: false }).limit(50);
+    const { data } = await supabase.from('messages').select('*').eq('room_id', d.room.id).gte('created_at', new Date(Date.now() - 72 * 60 * 60 * 1000).toISOString()).order('created_at', { ascending: false }).limit(30);
     setMessages([...(data || [])].reverse());
+    setOldestMessageId(data?.[data.length - 1]?.id || null);
+    setHasMoreOlder(data?.length === 30);
     startMessagesPoll(d.room.id);
   }
 
@@ -403,6 +443,10 @@ export default function Home() {
       };
       setMessages(prev => [...prev, newMsg]);
       setDraft('');
+      // Reset older-messages state: sending puts user back at latest
+      setOlderMessagesLoaded(false);
+      setNewMessageCount(0);
+      setOldestMessageId(null);
       // Clear persisted draft for this room from localStorage
       if (typeof window !== 'undefined') {
         try {
@@ -485,6 +529,10 @@ export default function Home() {
               const newMessages = [...data].reverse().filter(m => !existingIds.has(m.id)) as Msg[];
               const hasRemote = newMessages.some(m => m.user_id !== userId);
               if (newMessages.length > 0 && hasRemote) playRemoteMessageSound();
+              // If viewing older messages, count new remote messages for "See new messages" button
+              if (olderMessagesLoadedRef.current && hasRemote) {
+                setNewMessageCount(prevCount => prevCount + newMessages.filter(m => m.user_id !== userId).length);
+              }
               return newMessages.length > 0 ? [...prev, ...newMessages] : prev;
             });
           }
@@ -514,6 +562,50 @@ export default function Home() {
       }
     } catch {}
   }
+
+  const loadOlderMessages = useCallback(async (beforeId: string, restoreScroll = false) => {
+    if (!room || isLoadingOlderRef.current) return;
+    setIsLoadingOlder(true);
+    try {
+      const { data } = await supabase.from('messages').select('*').eq('room_id', room.id).lt('created_at', beforeId).order('created_at', { ascending: false }).limit(30);
+      if (data) {
+        const older = [...data].reverse();
+        // Filter out any already-loaded messages (by id)
+        const existingIds = new Set(messagesRef.current.map(m => m.id));
+        const uniqueOlder = older.filter(m => !existingIds.has(m.id));
+        if (uniqueOlder.length > 0) {
+          const el = chatAreaRef.current;
+          const beforeHeight = el ? el.scrollHeight : 0;
+          const beforeTop = el ? el.scrollTop : 0;
+          setMessages(prev => [...uniqueOlder, ...prev]);
+          setOldestMessageId(uniqueOlder[uniqueOlder.length - 1].id);
+          setHasMoreOlder(data.length === 30);
+          setOlderMessagesLoaded(true);
+          // Persist to localStorage
+          try {
+            const existing = localStorage.getItem('rb_msg_page');
+            const obj = existing ? JSON.parse(existing) : {};
+            obj[room.id] = { oldestMsgId: uniqueOlder[uniqueOlder.length - 1].id, count: uniqueOlder.length };
+            localStorage.setItem('rb_msg_page', JSON.stringify(obj));
+          } catch {
+            // silently skip
+          }
+          // Restore scroll position so user's view doesn't jump
+          if (restoreScroll && el) {
+            requestAnimationFrame(() => {
+              el.scrollTop = el.scrollHeight - beforeHeight + beforeTop;
+            });
+          }
+        } else {
+          setHasMoreOlder(false);
+        }
+      }
+    } catch {
+      setError('Failed to load older messages.');
+    } finally {
+      setIsLoadingOlder(false);
+    }
+  }, [room]);
 
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -606,6 +698,23 @@ export default function Home() {
         localStorage.removeItem('rb_username');
         localStorage.removeItem('rb_user_id');
         localStorage.removeItem('rb_draft');
+        // Remove this room's older-message pagination state
+        if (room) {
+          try {
+            const existing = localStorage.getItem('rb_msg_page');
+            if (existing) {
+              const obj = JSON.parse(existing);
+              delete obj[room.id];
+              if (Object.keys(obj).length === 0) {
+                localStorage.removeItem('rb_msg_page');
+              } else {
+                localStorage.setItem('rb_msg_page', JSON.stringify(obj));
+              }
+            }
+          } catch {
+            // silently skip
+          }
+        }
       } catch {
         // localStorage unavailable — silently skip
       }
@@ -619,7 +728,7 @@ export default function Home() {
 
   const baseFiltered = messages.filter(m =>
     !searchQuery || m.content?.toLowerCase().includes(searchQuery.toLowerCase())
-  ).slice(-30);
+  ).slice(olderMessagesLoaded ? undefined : -30);
   // Ensure the reply target message stays rendered so scroll-to-original can find it.
   const messagesToShow = replyTo && !baseFiltered.some(m => m.id === replyTo.id)
     ? [...baseFiltered, replyTo].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
@@ -674,6 +783,11 @@ export default function Home() {
           <input type="text" placeholder="Search messages..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="search-input" />
           <button type="button" className="refresh-msg" onClick={refreshMessages}>↻</button>
         </div>
+        {room && (
+          <button type="button" className="load-prev" onClick={() => loadOlderMessages(oldestMessageId || '')} disabled={!hasMoreOlder || isLoadingOlder} aria-label="Load previous messages">
+            {isLoadingOlder ? '…' : <ArrowUpCircle size={14}/>} Load previous
+          </button>
+        )}
         <button type="button" className="leave" onClick={leave}><LogOut size={16} aria-hidden="true"/> Leave</button>
       </header>
       <section className="chat-area" ref={chatAreaRef}>
@@ -727,6 +841,16 @@ export default function Home() {
               )}
             </div>
           </article>
+        )}
+        {olderMessagesLoaded && newMessageCount > 0 && (
+          <button type="button" className="see-new" onClick={() => {
+            const el = chatAreaRef.current;
+            if (el) el.scrollTop = el.scrollHeight;
+            setNewMessageCount(0);
+            setOlderMessagesLoaded(false);
+          }} aria-label="See new messages">
+            <ArrowDownCircle size={14}/> See new messages ({newMessageCount})
+          </button>
         )}
         <div ref={bottom} />
       </section>
