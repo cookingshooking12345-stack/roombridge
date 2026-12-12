@@ -211,6 +211,8 @@ export default function Home() {
       document.documentElement.style.setProperty('--vvh', `${vv.height}px`);
       const el = chatAreaRef.current;
       if (!el) return;
+      // Don't auto-scroll to bottom when viewing older messages
+      if (olderMessagesLoadedRef.current) return;
       const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
       if (gap < 160) el.scrollTop = el.scrollHeight;
     };
