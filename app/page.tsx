@@ -66,7 +66,9 @@ export default function Home() {
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
   const isLoadingOlderRef = useRef(false);
   const olderMessagesLoadedRef = useRef(false);
+  const scrolledUpRef = useRef(false);
   const [scrolledToTop, setScrolledToTop] = useState(true);
+  const [scrolledUp, setScrolledUp] = useState(false);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && !urlRead.current) {
@@ -147,8 +149,9 @@ export default function Home() {
   useEffect(() => {
     olderMessagesLoadedRef.current = olderMessagesLoaded;
     isLoadingOlderRef.current = isLoadingOlder;
+    scrolledUpRef.current = scrolledUp;
     messagesRef.current = messages;
-  }, [olderMessagesLoaded, isLoadingOlder, messages]);
+  }, [olderMessagesLoaded, isLoadingOlder, scrolledUp, messages]);
 
   useEffect(() => {
     let alive = true;
@@ -225,11 +228,15 @@ export default function Home() {
 
   // Track whether user is scrolled to the top of the chat area
   // so the "Load previous" button only shows at the top
+  // Also track whether user has scrolled up from bottom
+  // so the "See new messages" button shows when new messages arrive
   useEffect(() => {
     const el = chatAreaRef.current;
     if (!el) return;
     const onScroll = () => {
       setScrolledToTop(el.scrollTop <= 2);
+      // User is scrolled up from bottom if there's space below
+      setScrolledUp(el.scrollTop < el.scrollHeight - el.clientHeight - 2);
     };
     el.addEventListener('scroll', onScroll, { passive: true });
     // Set initial state
@@ -463,6 +470,8 @@ export default function Home() {
       setDraft('');
       // Reset older-messages state: sending puts user back at latest
       setOlderMessagesLoaded(false);
+      olderMessagesLoadedRef.current = false;
+      scrolledUpRef.current = false;
       setNewMessageCount(0);
       setOldestMessageCreatedAt(null);
       // Clear persisted draft for this room from localStorage
@@ -547,8 +556,8 @@ export default function Home() {
               const newMessages = [...data].reverse().filter(m => !existingIds.has(m.id)) as Msg[];
               const hasRemote = newMessages.some(m => m.user_id !== userId);
               if (newMessages.length > 0 && hasRemote) playRemoteMessageSound();
-              // If viewing older messages, count new remote messages for "See new messages" button
-              if (olderMessagesLoadedRef.current && hasRemote) {
+              // If user is scrolled up from bottom, count new remote messages for "See new messages" button
+              if (scrolledUpRef.current && hasRemote) {
                 setNewMessageCount(prevCount => prevCount + newMessages.filter(m => m.user_id !== userId).length);
               }
               return newMessages.length > 0 ? [...prev, ...newMessages] : prev;
@@ -595,10 +604,11 @@ export default function Home() {
           const el = chatAreaRef.current;
           const beforeHeight = el ? el.scrollHeight : 0;
           const beforeTop = el ? el.scrollTop : 0;
+          setOlderMessagesLoaded(true);
+          olderMessagesLoadedRef.current = true;
           setMessages(prev => [...uniqueOlder, ...prev]);
           setOldestMessageCreatedAt(uniqueOlder[uniqueOlder.length - 1].created_at);
           setHasMoreOlder(data.length === 30);
-          setOlderMessagesLoaded(true);
           // Persist to localStorage
           try {
             const existing = localStorage.getItem('rb_msg_page');
@@ -742,6 +752,7 @@ export default function Home() {
     setTyping([]);
     setPassword('');
     setRoomName('');
+    olderMessagesLoadedRef.current = false;
   }
 
   const baseFiltered = messages.filter(m =>
@@ -856,12 +867,15 @@ export default function Home() {
             </div>
           </article>
         )}
-        {olderMessagesLoaded && newMessageCount > 0 && (
+        {scrolledUp && newMessageCount > 0 && (
           <button type="button" className="see-new" onClick={() => {
             const el = chatAreaRef.current;
             if (el) el.scrollTop = el.scrollHeight;
             setNewMessageCount(0);
+            setScrolledUp(false);
+            scrolledUpRef.current = false;
             setOlderMessagesLoaded(false);
+            olderMessagesLoadedRef.current = false;
           }} aria-label="See new messages">
             <ArrowDownCircle size={14}/> See new messages ({newMessageCount})
           </button>
