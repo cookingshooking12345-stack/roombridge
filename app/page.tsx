@@ -66,6 +66,7 @@ export default function Home() {
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
   const isLoadingOlderRef = useRef(false);
   const olderMessagesLoadedRef = useRef(false);
+  const [scrolledToTop, setScrolledToTop] = useState(true);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && !urlRead.current) {
@@ -217,6 +218,20 @@ export default function Home() {
     vv.addEventListener('resize', apply);
     vv.addEventListener('scroll', apply);
     return () => { vv.removeEventListener('resize', apply); vv.removeEventListener('scroll', apply); };
+  }, []);
+
+  // Track whether user is scrolled to the top of the chat area
+  // so the "Load previous" button only shows at the top
+  useEffect(() => {
+    const el = chatAreaRef.current;
+    if (!el) return;
+    const onScroll = () => {
+      setScrolledToTop(el.scrollTop <= 2);
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    // Set initial state
+    onScroll();
+    return () => el.removeEventListener('scroll', onScroll);
   }, []);
 
   useEffect(() => {
@@ -733,6 +748,7 @@ export default function Home() {
   const messagesToShow = replyTo && !baseFiltered.some(m => m.id === replyTo.id)
     ? [...baseFiltered, replyTo].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
     : baseFiltered;
+  const showLoadPrev = room && scrolledToTop && hasMoreOlder && !isLoadingOlder;
 
   if (!room) {
     return (
@@ -783,11 +799,7 @@ export default function Home() {
           <input type="text" placeholder="Search messages..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="search-input" />
           <button type="button" className="refresh-msg" onClick={refreshMessages}>↻</button>
         </div>
-        {room && (
-          <button type="button" className="load-prev" onClick={() => loadOlderMessages(oldestMessageId || '')} disabled={!hasMoreOlder || isLoadingOlder} aria-label="Load previous messages">
-            {isLoadingOlder ? '…' : <ArrowUpCircle size={14}/>} Load previous
-          </button>
-        )}
+        {showLoadPrev && <button type="button" className="load-prev" onClick={() => loadOlderMessages(oldestMessageId || '')} aria-label="Load previous messages"><ArrowUpCircle size={14}/> Load previous</button>}
         <button type="button" className="leave" onClick={leave}><LogOut size={16} aria-hidden="true"/> Leave</button>
       </header>
       <section className="chat-area" ref={chatAreaRef}>
