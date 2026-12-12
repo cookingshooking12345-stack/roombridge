@@ -5,7 +5,8 @@ create table if not exists public.rooms (
   id uuid primary key default gen_random_uuid(),
   name text not null unique check (char_length(name) between 3 and 40),
   password_hash text not null,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  showads boolean not null default true
 );
 
 create table if not exists public.room_members (
