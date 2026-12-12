@@ -806,7 +806,6 @@ export default function Home() {
         <button type="button" className="leave" onClick={leave}><LogOut size={16} aria-hidden="true"/> Leave</button>
       </header>
       <section className="chat-area" ref={chatAreaRef}>
-        <div className="history-note"><LockKeyhole size={13} aria-hidden="true"/> Messages and photos are automatically deleted after 72 hours</div>
         {messagesToShow.map(m =>
           <article
             id={`msg-${m.id}`}
