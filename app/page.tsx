@@ -60,7 +60,7 @@ export default function Home() {
   const gestureDoneRef = useRef(false);
   const messagesRef = useRef<Msg[]>([]);
   const [olderMessagesLoaded, setOlderMessagesLoaded] = useState(false);
-  const [oldestMessageId, setOldestMessageId] = useState<string | null>(null);
+  const [oldestMessageCreatedAt, setOldestMessageCreatedAt] = useState<string | null>(null);
   const [newMessageCount, setNewMessageCount] = useState(0);
   const [hasMoreOlder, setHasMoreOlder] = useState(false);
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
@@ -95,7 +95,8 @@ export default function Home() {
           const { data } = await supabase.from('messages').select('*').eq('room_id', savedRoomId).gte('created_at', new Date(Date.now() - 72 * 60 * 60 * 1000).toISOString()).order('created_at', { ascending: false }).limit(30);
           if (data) {
             setMessages([...data].reverse());
-            setOldestMessageId(data[data.length - 1]?.id || null);
+            setOldestMessageCreatedAt(data[data.length - 1]?.created_at || null);
+            setHasMoreOlder(data.length === 30);
             setHasMoreOlder(data.length === 30);
           }
           startMessagesPoll(savedRoomId);
@@ -124,11 +125,11 @@ export default function Home() {
         const existing = localStorage.getItem('rb_msg_page');
         const obj = existing ? JSON.parse(existing) : {};
         const saved = obj[room.id];
-        if (saved && saved.oldestMsgId) {
-          setOldestMessageId(saved.oldestMsgId);
+        if (saved && saved.oldestCreatedAt) {
+          setOldestMessageCreatedAt(saved.oldestCreatedAt);
           setOlderMessagesLoaded(true);
           setHasMoreOlder(saved.count === 30);
-          loadOlderMessages(saved.oldestMsgId, true);
+          loadOlderMessages(saved.oldestCreatedAt, true);
         }
       } catch {
         // silently skip
@@ -313,7 +314,7 @@ export default function Home() {
     }
     const { data } = await supabase.from('messages').select('*').eq('room_id', d.room.id).gte('created_at', new Date(Date.now() - 72 * 60 * 60 * 1000).toISOString()).order('created_at', { ascending: false }).limit(30);
     setMessages([...(data || [])].reverse());
-    setOldestMessageId(data?.[data.length - 1]?.id || null);
+    setOldestMessageCreatedAt(data?.[data.length - 1]?.created_at || null);
     setHasMoreOlder(data?.length === 30);
     startMessagesPoll(d.room.id);
   }
@@ -463,7 +464,7 @@ export default function Home() {
       // Reset older-messages state: sending puts user back at latest
       setOlderMessagesLoaded(false);
       setNewMessageCount(0);
-      setOldestMessageId(null);
+      setOldestMessageCreatedAt(null);
       // Clear persisted draft for this room from localStorage
       if (typeof window !== 'undefined') {
         try {
@@ -580,11 +581,11 @@ export default function Home() {
     } catch {}
   }
 
-  const loadOlderMessages = useCallback(async (beforeId: string, restoreScroll = false) => {
+  const loadOlderMessages = useCallback(async (beforeCreatedAt: string, restoreScroll = false) => {
     if (!room || isLoadingOlderRef.current) return;
     setIsLoadingOlder(true);
     try {
-      const { data } = await supabase.from('messages').select('*').eq('room_id', room.id).lt('created_at', beforeId).order('created_at', { ascending: false }).limit(30);
+      const { data } = await supabase.from('messages').select('*').eq('room_id', room.id).lt('created_at', beforeCreatedAt).order('created_at', { ascending: false }).limit(30);
       if (data) {
         const older = [...data].reverse();
         // Filter out any already-loaded messages (by id)
@@ -595,14 +596,14 @@ export default function Home() {
           const beforeHeight = el ? el.scrollHeight : 0;
           const beforeTop = el ? el.scrollTop : 0;
           setMessages(prev => [...uniqueOlder, ...prev]);
-          setOldestMessageId(uniqueOlder[uniqueOlder.length - 1].id);
+          setOldestMessageCreatedAt(uniqueOlder[uniqueOlder.length - 1].created_at);
           setHasMoreOlder(data.length === 30);
           setOlderMessagesLoaded(true);
           // Persist to localStorage
           try {
             const existing = localStorage.getItem('rb_msg_page');
             const obj = existing ? JSON.parse(existing) : {};
-            obj[room.id] = { oldestMsgId: uniqueOlder[uniqueOlder.length - 1].id, count: uniqueOlder.length };
+            obj[room.id] = { oldestCreatedAt: uniqueOlder[uniqueOlder.length - 1].created_at, count: uniqueOlder.length };
             localStorage.setItem('rb_msg_page', JSON.stringify(obj));
           } catch {
             // silently skip
@@ -801,7 +802,7 @@ export default function Home() {
           <input type="text" placeholder="Search messages..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="search-input" />
           <button type="button" className="refresh-msg" onClick={refreshMessages}>↻</button>
         </div>
-        {showLoadPrev && <button type="button" className="load-prev" onClick={() => loadOlderMessages(oldestMessageId || '')} aria-label="Load previous messages"><ArrowUpCircle size={14}/> Load previous</button>}
+        {showLoadPrev && <button type="button" className="load-prev" onClick={() => loadOlderMessages(oldestMessageCreatedAt || '')} aria-label="Load previous messages"><ArrowUpCircle size={14}/> Load previous</button>}
         <button type="button" className="leave" onClick={leave}><LogOut size={16} aria-hidden="true"/> Leave</button>
       </header>
       <section className="chat-area" ref={chatAreaRef}>
