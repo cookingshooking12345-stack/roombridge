@@ -79,6 +79,7 @@
 - [x] ZM4-0042 — Floating ad support button. Floating draggable circle on every chat screen. Click opens flyout, opens ad in new window after 800ms. `showads` flag on `public.rooms` defaults to true, only changeable via SQL. Deployed to https://roombridge.vercel.app/. `showads` SQL migration applied to production.
 - [x] ZM4-0043 — Draft auto-save to localStorage with debounce. 300ms debounced save to single `rb_draft` key. Draft restored on page refresh, cleared on logout and successful send. Deployed to https://roombridge.vercel.app/.
 - [x] ZM4-0044 — Composer textarea not focused on page load or reply. `messageRef` attached to textarea; auto-focus on room load/switch via useEffect; Reply button focus works. Deployed to https://roombridge.vercel.app/.
+- [-] ZM4-0045 — Load previous messages + scroll restoration + "See new messages" button. "Load previous" button stays on top of chat, loads 30 older messages per click, preserves scroll position. "See new messages ↓" button appears when new messages arrive while viewing older. Connectivity refresh restores older messages + scroll position via `rb_msg_page` localStorage key. Created, not implemented.
 
 ### QA and release
 

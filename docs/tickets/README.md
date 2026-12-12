@@ -2,7 +2,7 @@
 
 **Project:** RoomBridge  
 **Ticket prefix:** ZM4  
-**Next number:** 0045
+**Next number:** 0046
 
 | Ticket ID | Title | Type | Priority | Status |
 |---|---|---|---|---|
@@ -53,3 +53,4 @@
 | ZM4-0042 | Floating ad support button | feature | high | [x] Closed — deployed |
 | ZM4-0043 | Draft auto-save to localStorage with debounce | feature | medium | [x] Closed — deployed |
 | ZM4-0044 | Composer textarea not focused on page load or reply | bug | high | [x] Closed — deployed |
+| ZM4-0045 | Load previous messages + scroll restoration + "See new messages" button | feature | high | [-] Created |
