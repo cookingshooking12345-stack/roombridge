@@ -3,8 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase-browser';
 import { Send, ImagePlus, Smile, LogOut, MessageCircle, Users, Edit, Trash2, LockKeyhole, Reply, RotateCw } from 'lucide-react';
 import { AdBanner } from '@/app/components/AdBanner';
+import { FloatingAdButton } from '@/app/components/FloatingAdButton';
 import { ad } from '@/lib/ads';
-type Room = { id: string; name: string };
+type Room = { id: string; name: string; showads?: boolean };
 type Msg = { id: string; room_id: string; user_id: string; username: string; content: string | null; image_path: string | null; created_at: string; edited_at: string | null; reply_to_id?: string | null; reply_username?: string | null; reply_excerpt?: string | null };
 
 function replyExcerpt(m: { content: string | null; image_path: string | null }) {
@@ -51,6 +52,7 @@ export default function Home() {
   const messageRef = useRef<HTMLTextAreaElement>(null);
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const typingTimer = useRef<number | null>(null);
+  const draftSaveTimer = useRef<number | null>(null);
   const messagesPollTimer = useRef<number | null>(null);
   const lastMsgIdRef = useRef<string | null>(null);
   const urlRead = useRef(false);
@@ -88,6 +90,26 @@ export default function Home() {
       }
     }
   }, []);
+
+  // Restore draft for the current room from localStorage on mount or room switch
+  useEffect(() => {
+    if (typeof window !== 'undefined' && room) {
+      try {
+        const existing = localStorage.getItem('rb_draft');
+        const obj = existing ? JSON.parse(existing) : {};
+        setDraft(obj[room.id] || '');
+      } catch {
+        setDraft('');
+      }
+    }
+  }, [room]);
+
+  // Auto-focus composer textarea when room loads or switches
+  useEffect(() => {
+    if (typeof window !== 'undefined' && room && messageRef.current) {
+      messageRef.current.focus();
+    }
+  }, [room]);
 
   useEffect(() => {
     let alive = true;
@@ -381,6 +403,17 @@ export default function Home() {
       };
       setMessages(prev => [...prev, newMsg]);
       setDraft('');
+      // Clear persisted draft for this room from localStorage
+      if (typeof window !== 'undefined') {
+        try {
+          const existing = localStorage.getItem('rb_draft');
+          const obj = existing ? JSON.parse(existing) : {};
+          delete obj[room.id];
+          localStorage.setItem('rb_draft', JSON.stringify(obj));
+        } catch {
+          // silently skip
+        }
+      }
       setReplyTo(null);
       await supabase.from('room_members').update({ last_active_at: new Date().toISOString() }).eq('room_id', room.id).eq('user_id', userId);
     } catch {
@@ -490,6 +523,18 @@ export default function Home() {
     channelRef.current?.send({ type: 'broadcast', event: 'typing', payload: { userId, username, isTyping: true } });
     if (typingTimer.current) clearTimeout(typingTimer.current);
     typingTimer.current = window.setTimeout(() => channelRef.current?.send({ type: 'broadcast', event: 'typing', payload: { userId, username, isTyping: false } }), 1200);
+    // Debounced auto-save of draft to localStorage (single rb_draft key, per-room)
+    if (draftSaveTimer.current) clearTimeout(draftSaveTimer.current);
+    draftSaveTimer.current = window.setTimeout(() => {
+      try {
+        const existing = localStorage.getItem('rb_draft');
+        const obj = existing ? JSON.parse(existing) : {};
+        obj[room.id] = value;
+        localStorage.setItem('rb_draft', JSON.stringify(obj));
+      } catch {
+        // localStorage unavailable, corrupted, or quota exceeded — silently skip
+      }
+    }, 300);
   }
 
   // A user is "online" only if their presence heartbeat is fresh.
@@ -555,10 +600,15 @@ export default function Home() {
     }
     stopMessagesPoll();
     if (typeof window !== 'undefined') {
-      localStorage.removeItem('rb_room_id');
-      localStorage.removeItem('rb_room_name');
-      localStorage.removeItem('rb_username');
-      localStorage.removeItem('rb_user_id');
+      try {
+        localStorage.removeItem('rb_room_id');
+        localStorage.removeItem('rb_room_name');
+        localStorage.removeItem('rb_username');
+        localStorage.removeItem('rb_user_id');
+        localStorage.removeItem('rb_draft');
+      } catch {
+        // localStorage unavailable — silently skip
+      }
     }
     setRoom(null);
     setMessages([]);
@@ -701,6 +751,7 @@ export default function Home() {
         </div>
       )}
       {room && <AdBanner ad={ad} dismissed={adDismissed} onDismiss={() => setAdDismissed(true)} />}
+      {room && room.showads !== false && <FloatingAdButton showAds={true} />}
       <section className="composer-wrap">
         {replyTo && (
           <div className="reply-chip">
@@ -727,7 +778,7 @@ export default function Home() {
           <button type="button" className="tool" aria-label="Emoji" aria-expanded={showEmoji} title="Emoji" onClick={() => setShowEmoji(!showEmoji)}><Smile aria-hidden="true"/></button>
           <button type="button" className="tool" aria-label="Attach photo" title="Attach photo" onClick={() => fileRef.current?.click()}><ImagePlus aria-hidden="true"/></button>
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={e => { const f = e.target.files?.[0]; setSelectedFile(Boolean(f)); if (f) setSelectedFileName(f.name); }} />
-          <textarea id="message-draft" aria-label="Message" value={draft} onChange={e => updateDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (e.nativeEvent.isComposing || e.keyCode === 229) return; sendMessage(); } }} placeholder="Write a message…" />
+          <textarea ref={messageRef} id="message-draft" aria-label="Message" value={draft} onChange={e => updateDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (e.nativeEvent.isComposing || e.keyCode === 229) return; sendMessage(); } }} placeholder="Write a message…" />
           <button type="button" className="send" aria-label="Send message" disabled={busy || (!draft.trim() && !selectedFile)} onClick={sendMessage}><Send size={17} aria-hidden="true"/></button>
         </div>
         {error && <div className="error compact">{error}</div>}
